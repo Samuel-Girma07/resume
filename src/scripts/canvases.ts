@@ -262,6 +262,24 @@ const PALETTES: Record<string, Palette> = {
     deep: [159, 18, 57],
     hi: [245, 158, 11]
   },
+  emebet: {
+    bg: '#17100c',
+    warm: [245, 158, 11],
+    deep: [154, 52, 18],
+    hi: [254, 243, 199]
+  },
+  intake: {
+    bg: '#ece5d8',
+    warm: [245, 158, 11],
+    deep: [154, 52, 18],
+    hi: [28, 25, 23]
+  },
+  seizure: {
+    bg: '#e9f1ec',
+    warm: [45, 212, 191],
+    deep: [15, 118, 110],
+    hi: [200, 64, 43]
+  },
   toast: {
     bg: '#14110a',
     warm: [245, 184, 46],

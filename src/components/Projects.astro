@@ -5,6 +5,13 @@ const primaryProjects = profile.projects.filter((p) => p.featured);
 const extraProjects = profile.projects.filter((p) => !p.featured);
 const extraVisualProjects = extraProjects.filter((p) => p.previewType !== 'code-plate');
 const extraRepoProjects = extraProjects.filter((p) => p.previewType === 'code-plate');
+
+const previewTones: Record<string, { halftone: string; mediaBg: string }> = {
+  'emebet-ui': { halftone: 'emebet', mediaBg: 'bg-[#17100c]' },
+  'intake-ui': { halftone: 'intake', mediaBg: 'bg-[#ece5d8]' },
+  'seizure-ui': { halftone: 'seizure', mediaBg: 'bg-[#e9f1ec]' },
+};
+const fallbackTone = { halftone: 'project', mediaBg: 'bg-[#0e0c0b]' };
 ---
 
 <section id="projects" class="flex flex-col gap-3">
@@ -17,6 +24,7 @@ const extraRepoProjects = extraProjects.filter((p) => p.previewType === 'code-pl
     {primaryProjects.map((proj, idx) => {
       const isTrailingOdd =
         primaryProjects.length % 2 === 1 && idx === primaryProjects.length - 1;
+      const tone = previewTones[proj.previewType] ?? fallbackTone;
       return (
       <article
         data-dynamic-card
@@ -31,10 +39,10 @@ const extraRepoProjects = extraProjects.filter((p) => p.previewType === 'code-pl
           role={proj.interactiveDrawer ? 'button' : undefined}
           tabindex={proj.interactiveDrawer ? 0 : undefined}
           aria-label={proj.interactiveDrawer ? `Explore ${proj.name}` : undefined}
-          class={`relative overflow-hidden bg-[#0e0c0b] ${isTrailingOdd ? 'aspect-[16/8.2] w-full border-b border-border sm:aspect-auto sm:min-h-[172px] sm:w-[48%] sm:shrink-0 sm:border-b-0 sm:border-r' : 'aspect-[16/8.2] w-full border-b border-border'} ${proj.interactiveDrawer ? 'cursor-pointer' : ''}`}
+          class={`relative overflow-hidden ${tone.mediaBg} ${isTrailingOdd ? 'min-h-[188px] w-full border-b border-border sm:min-h-[188px] sm:w-[48%] sm:shrink-0 sm:border-b-0 sm:border-r' : 'aspect-[16/8.2] w-full border-b border-border'} ${proj.interactiveDrawer ? 'cursor-pointer' : ''}`}
         >
           <canvas
-            data-halftone="project"
+            data-halftone={tone.halftone}
             data-trigger-selector="[data-dynamic-card]"
             aria-hidden="true"
             class="absolute inset-0 size-full pointer-events-none"
@@ -57,83 +65,85 @@ const extraRepoProjects = extraProjects.filter((p) => p.previewType === 'code-pl
             )}
 
             {proj.previewType === 'emebet-ui' && (
-              <div class="size-full overflow-hidden rounded-t-lg border border-b-0 border-white/15 bg-[#090b0d] text-[#fafafa] flex flex-col">
+              <div class="size-full overflow-hidden rounded-t-lg border border-b-0 border-amber-100/15 bg-gradient-to-br from-[#251911] via-[#1c140f] to-[#17100c] text-[#fbf5eb] flex flex-col">
                 {/* App Top Bar */}
-                <div class="flex items-center justify-between gap-1.5 border-b border-white/10 bg-[#0f1216] px-2 py-1">
+                <div class="flex items-center justify-between gap-1.5 border-b border-amber-100/10 bg-[#120c08] px-2 py-1">
                   <div class="flex items-center gap-1.5 min-w-0">
-                    <span class="inline-flex size-3.5 shrink-0 items-center justify-center rounded-[3px] bg-white p-[1.5px]">
+                    <span class="inline-flex size-3.5 shrink-0 items-center justify-center rounded-[3px] bg-[#fff7ea] p-[1.5px]">
                       <img src="/logos/vintage-icon.png" alt="" width="11" height="11" loading="lazy" decoding="async" class="size-full object-contain" />
                     </span>
-                    <span class="truncate font-mono text-[9px] font-semibold tracking-tight text-white/95">Emebet Academy</span>
+                    <span class="truncate font-mono text-[9px] font-semibold tracking-tight text-[#fff7ea]">Emebet Academy</span>
                   </div>
                   <div
                     data-hover-cycle
                     data-cycle-statuses="DEL perms:u_104:v4|GET role:instructor|GET role:student"
-                    class="flex items-center gap-0.5 font-mono text-[7.5px]"
+                    class="flex items-center gap-0.5 rounded-md bg-white/[0.06] p-0.5 font-mono text-[7px] leading-none"
                   >
-                    <span data-cycle-item data-active="true" class="rounded px-1 py-0.5 bg-white/5 text-white/55 data-[active=true]:bg-amber-500/20 data-[active=true]:text-amber-300 transition-colors">Admin</span>
-                    <span data-cycle-item data-active="false" class="rounded px-1 py-0.5 bg-white/5 text-white/55 data-[active=true]:bg-emerald-500/20 data-[active=true]:text-emerald-300 transition-colors">Inst.</span>
-                    <span data-cycle-item data-active="false" class="rounded px-1 py-0.5 bg-white/5 text-white/55 data-[active=true]:bg-white/15 data-[active=true]:text-white transition-colors">Student</span>
+                    <span data-cycle-item data-active="true" class="rounded-[4px] px-1.5 py-0.5 font-medium text-amber-100/60 transition-colors data-[active=true]:bg-amber-400 data-[active=true]:font-semibold data-[active=true]:text-[#1c1208]">Admin</span>
+                    <span data-cycle-item data-active="false" class="rounded-[4px] px-1.5 py-0.5 font-medium text-amber-100/60 transition-colors data-[active=true]:bg-amber-400 data-[active=true]:font-semibold data-[active=true]:text-[#1c1208]">Inst.</span>
+                    <span data-cycle-item data-active="false" class="rounded-[4px] px-1.5 py-0.5 font-medium text-amber-100/60 transition-colors data-[active=true]:bg-amber-400 data-[active=true]:font-semibold data-[active=true]:text-[#1c1208]">Student</span>
                   </div>
                 </div>
 
                 {/* Body: Mini Sidebar + 2-Col Analytics & HLS Video + Bottom RBAC Strip */}
                 <div class="flex flex-1 min-h-0">
                   {/* Mini Left Nav */}
-                  <div class="w-[44px] shrink-0 border-r border-white/10 bg-[#0c0e11] p-1.5 flex flex-col justify-between font-mono text-[7px] text-white/50">
+                  <div class="w-[42px] shrink-0 border-r border-amber-100/10 bg-[#140e0a] p-1.5 flex flex-col justify-between font-mono text-[6.5px]">
                     <div class="space-y-1">
-                      <div class="rounded bg-white/10 px-1 py-0.5 text-white/95">Dash</div>
-                      <div class="px-1">Courses</div>
-                      <div class="px-1">Media</div>
-                      <div class="px-1 text-amber-400/90">RBAC</div>
+                      <div class="rounded-[4px] bg-amber-400/15 px-1 py-0.5 font-semibold text-amber-200">Dash</div>
+                      <div class="px-1 py-0.5 text-amber-50/55">Courses</div>
+                      <div class="px-1 py-0.5 text-amber-50/55">Media</div>
+                      <div class="px-1 py-0.5 text-amber-400/90">RBAC</div>
                     </div>
-                    <div class="flex items-center gap-1 px-0.5 text-[6.5px] text-emerald-400">
+                    <div class="flex items-center gap-1 px-0.5 text-[6px] font-medium text-emerald-400">
                       <span class="size-1.5 rounded-full bg-emerald-400" />
                       <span>Live</span>
                     </div>
                   </div>
 
                   {/* Main Workspace */}
-                  <div class="flex-1 min-w-0 p-1.5 flex flex-col justify-between gap-1">
-                    <div class="grid grid-cols-2 gap-1.5 flex-1">
+                  <div class="flex-1 min-w-0 p-1.5 flex flex-col justify-between gap-1.5">
+                    <div class="grid grid-cols-[1.15fr_0.85fr] gap-1.5 flex-1 min-h-0">
                       {/* Recharts-style Analytics Mini-Card */}
-                      <div class="rounded border border-white/10 bg-white/[0.03] p-1.5 flex flex-col justify-between">
-                        <div class="flex items-center justify-between font-mono text-[7px]">
-                          <span class="text-white/55">ANALYTICS</span>
-                          <span class="text-white/75">5 Roles</span>
+                      <div class="rounded-md border border-amber-100/10 bg-[#271b12] p-1.5 flex flex-col justify-between min-h-0">
+                        <div class="flex items-center justify-between font-mono text-[6.5px]">
+                          <span class="font-medium tracking-wide text-amber-100/60">ANALYTICS</span>
+                          <span class="rounded bg-amber-400/15 px-1 py-px font-medium text-amber-300">5 Roles</span>
                         </div>
-                        <svg viewBox="0 0 84 26" class="w-full h-[26px]" aria-hidden="true">
-                          <rect class="emebet-bar" x="2" y="14" width="8" height="12" rx="1.5" fill="rgba(255,255,255,0.22)" />
-                          <rect class="emebet-bar" x="14" y="10" width="8" height="16" rx="1.5" fill="rgba(255,255,255,0.28)" />
-                          <rect class="emebet-bar" x="26" y="13" width="8" height="13" rx="1.5" fill="rgba(255,255,255,0.24)" />
-                          <rect class="emebet-bar" x="38" y="6" width="8" height="20" rx="1.5" fill="rgba(245,158,11,0.75)" />
-                          <rect class="emebet-bar" x="50" y="9" width="8" height="17" rx="1.5" fill="rgba(255,255,255,0.34)" />
-                          <rect class="emebet-bar" x="62" y="4" width="8" height="22" rx="1.5" fill="rgba(255,255,255,0.52)" />
-                          <rect class="emebet-bar" x="74" y="7" width="8" height="19" rx="1.5" fill="rgba(255,255,255,0.4)" />
+                        <svg viewBox="0 0 88 28" class="w-full h-[27px]" aria-hidden="true">
+                          <rect class="emebet-bar" x="3" y="15" width="9" height="11" rx="2" fill="rgba(253,230,186,0.30)" />
+                          <rect class="emebet-bar" x="15" y="11" width="9" height="15" rx="2" fill="rgba(253,230,186,0.36)" />
+                          <rect class="emebet-bar" x="27" y="13" width="9" height="13" rx="2" fill="rgba(253,230,186,0.32)" />
+                          <rect class="emebet-bar" x="39" y="5" width="9" height="21" rx="2" fill="rgba(251,191,36,0.95)" />
+                          <rect class="emebet-bar" x="51" y="9" width="9" height="17" rx="2" fill="rgba(253,230,186,0.46)" />
+                          <rect class="emebet-bar" x="63" y="3" width="9" height="23" rx="2" fill="rgba(255,247,234,0.78)" />
+                          <rect class="emebet-bar" x="75" y="7" width="9" height="19" rx="2" fill="rgba(253,230,186,0.55)" />
                         </svg>
                       </div>
 
                       {/* Protected AES-128 HLS Media Player Mini-Card */}
-                      <div class="rounded border border-white/10 bg-[#050608] p-1.5 flex flex-col justify-between">
-                        <div class="flex items-center justify-between font-mono text-[7px]">
-                          <span class="text-amber-400">AES-128</span>
-                          <span class="rounded bg-white/10 px-1 text-white/75">TOK</span>
+                      <div class="rounded-md border border-amber-100/10 bg-[#120d09] p-1.5 flex flex-col justify-between min-h-0">
+                        <div class="flex items-center justify-between gap-0.5 font-mono text-[6.5px]">
+                          <span class="font-medium text-amber-300">AES-128</span>
+                          <span class="rounded bg-amber-400/15 px-1 py-px font-medium text-amber-200">TOK</span>
                         </div>
                         <div class="flex items-center justify-center py-0.5">
-                          <span class="inline-flex size-4 items-center justify-center rounded-full bg-white/15 text-white">
-                            <svg class="size-2.5 ml-0.5" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5v14l11-7z" /></svg>
+                          <span class="inline-flex size-5 items-center justify-center rounded-full bg-amber-400 text-[#1c1208] shadow-sm">
+                            <svg class="size-3 ml-0.5" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5v14l11-7z" /></svg>
                           </span>
                         </div>
-                        <div class="h-1 w-full rounded-full bg-white/15 overflow-hidden">
+                        <div class="h-1 w-full rounded-full bg-amber-100/15 overflow-hidden">
                           <div class="emebet-seek h-full w-full rounded-full bg-amber-400" />
                         </div>
                       </div>
                     </div>
 
                     {/* Bottom Live RBAC Policy Strip */}
-                    <div class="flex items-center justify-between gap-1 rounded border border-white/10 bg-white/[0.04] px-1.5 py-0.5 font-mono text-[7.5px]">
-                      <span class="truncate text-white/75">RBAC: <span class="text-emerald-400">ALLOW</span> · <span class="text-white/55">DENY</span></span>
-                      <span data-cycle-status class="shrink-0 text-amber-400">DEL perms:u_104:v4</span>
+                    <div class="flex items-center justify-between gap-1 rounded-md border border-amber-100/10 bg-[#271b12] px-1.5 py-1 font-mono text-[7px]">
+                      <span class="truncate text-amber-100/65">
+                        RBAC: <span class="font-semibold text-emerald-400">ALLOW</span> · <span class="font-semibold text-rose-400">DENY</span>
+                      </span>
+                      <span data-cycle-status class="shrink-0 font-medium text-amber-300">DEL perms:u_104:v4</span>
                     </div>
                   </div>
                 </div>
@@ -141,86 +151,151 @@ const extraRepoProjects = extraProjects.filter((p) => p.previewType === 'code-pl
             )}
 
             {proj.previewType === 'intake-ui' && (
-              <div class="size-full overflow-hidden rounded-t-lg border border-b-0 border-white/15 bg-[#090b0d] text-[#fafafa] flex flex-col">
-                <div class="flex items-center justify-between gap-1.5 border-b border-white/10 bg-[#0f1216] px-2 py-1">
-                  <span class="truncate font-mono text-[9px] font-semibold tracking-tight text-white/95">Hiring Intake</span>
-                  <span class="font-mono text-[7.5px] text-amber-400">5-Stage Queue</span>
+              <div class="size-full overflow-hidden rounded-t-lg border border-b-0 border-black/10 bg-[#f7f3ea] text-[#1c1917] flex flex-col">
+                <div class="flex items-center justify-between gap-1.5 border-b border-black/10 bg-[#f0e9dc] px-2 py-1">
+                  <div class="flex items-center gap-1.5 min-w-0">
+                    <span class="inline-flex size-3.5 shrink-0 items-center justify-center rounded-[3px] bg-[#c2410c] text-white">
+                      <svg class="size-2.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z" /><path d="M14 3v5h5" /><path d="M9 13h6" /><path d="M9 17h4" />
+                      </svg>
+                    </span>
+                    <span class="truncate text-[9px] font-semibold tracking-tight text-[#1c1917]">Hiring Intake</span>
+                  </div>
+                  <span class="shrink-0 rounded-full border border-[#c2410c]/25 bg-[#c2410c]/10 px-1.5 py-0.5 font-mono text-[6.5px] font-semibold leading-none text-[#9a3412]">5-Stage Queue</span>
                 </div>
 
                 <div class="flex-1 p-2 flex flex-col justify-between gap-1.5">
-                  <div class="grid grid-cols-5 gap-1 items-center">
+                  <div class="flex items-center">
                     {['Ingest', 'OCR', 'Embed', 'Score', 'Rank'].map((st, si) => (
-                      <div class="flex flex-col items-center gap-0.5 rounded border border-white/10 bg-white/[0.03] px-0.5 py-1.5">
-                        <span
-                          class={`intake-pulse size-1.5 rounded-full ${si === 4 ? 'bg-amber-400 opacity-90' : 'bg-white/45 opacity-75'}`}
-                        />
-                        <span class="font-mono text-[6.5px] text-white/75">{st}</span>
-                      </div>
+                      <Fragment>
+                        <div
+                          class={`intake-node flex flex-1 min-w-0 flex-col items-center gap-0.5 rounded-md border px-0.5 py-1 ${si === 4 ? 'border-[#c2410c] bg-[#c2410c] text-white shadow-sm' : 'border-black/10 bg-white/70 text-[#1c1917]'}`}
+                          style={`--i: ${si};`}
+                          data-active={si === 4 ? 'true' : 'false'}
+                        >
+                          <span class={`font-mono text-[5.5px] leading-none ${si === 4 ? 'text-white/75' : 'text-black/40'}`}>0{si + 1}</span>
+                          <span class="font-mono text-[7px] font-semibold leading-none">{st}</span>
+                        </div>
+                        {si < 4 && <span class="h-px w-1.5 shrink-0 bg-black/20" aria-hidden="true" />}
+                      </Fragment>
                     ))}
                   </div>
 
-                  <div class="grid grid-cols-3 gap-1 font-mono text-[7px]">
-                    <div class="rounded border border-white/10 bg-white/[0.03] px-1.5 py-1">
-                      <div class="text-white/45">APIs</div>
-                      <div class="font-semibold text-white/95">44 Ops</div>
+                  <div class="grid grid-cols-[1.35fr_1fr] gap-1.5">
+                    <div class="rounded-md border border-black/10 bg-white/70 px-1.5 py-1 flex flex-col justify-between gap-1">
+                      <div class="flex items-center justify-between font-mono text-[6px] leading-none">
+                        <span class="font-semibold uppercase tracking-wide text-black/50">Formula v2.0</span>
+                        <span class="font-semibold text-[#9a3412]">75 / 25</span>
+                      </div>
+                      <div class="flex h-1.5 w-full overflow-hidden rounded-full bg-black/10" aria-hidden="true">
+                        <span class="h-full w-[75%] bg-[#c2410c]" />
+                        <span class="h-full w-[25%] bg-[#1c1917]" />
+                      </div>
+                      <div class="flex items-center justify-between font-mono text-[5.5px] leading-none text-black/50">
+                        <span>75 structured</span>
+                        <span>25 semantic</span>
+                      </div>
                     </div>
-                    <div class="rounded border border-white/10 bg-white/[0.03] px-1.5 py-1">
-                      <div class="text-white/45">FORMULA</div>
-                      <div class="font-semibold text-amber-300">75 / 25</div>
-                    </div>
-                    <div class="rounded border border-white/10 bg-white/[0.03] px-1.5 py-1">
-                      <div class="text-white/45">SPECS</div>
-                      <div class="font-semibold text-emerald-400">119 Files</div>
+
+                    <div class="flex flex-col gap-1">
+                      <div class="flex flex-1 items-center justify-between rounded-md border border-black/10 bg-white/70 px-1.5 py-0.5 font-mono text-[6px] leading-none">
+                        <span class="uppercase tracking-wide text-black/50">API</span>
+                        <span class="font-semibold text-[#1c1917]">44 Ops</span>
+                      </div>
+                      <div class="flex flex-1 items-center justify-between rounded-md border border-black/10 bg-white/70 px-1.5 py-0.5 font-mono text-[6px] leading-none">
+                        <span class="uppercase tracking-wide text-black/50">Specs</span>
+                        <span class="font-semibold text-[#1c1917]">119 Files</span>
+                      </div>
                     </div>
                   </div>
 
-                  <div class="flex items-center justify-between rounded border border-white/10 bg-white/[0.04] px-1.5 py-0.5 font-mono text-[7px] text-white/70">
-                    <span>Email + Marketplace</span>
-                    <span class="text-amber-300">pgvector · 384d</span>
+                  <div class="flex items-center justify-between gap-1 rounded-md border border-black/10 bg-white/70 px-1.5 py-1 font-mono text-[6.5px] leading-none">
+                    <span class="truncate font-medium text-black/65">Email + Marketplace</span>
+                    <span class="shrink-0 font-semibold text-[#9a3412]">pgvector · 384d</span>
                   </div>
                 </div>
               </div>
             )}
 
             {proj.previewType === 'seizure-ui' && (
-              <div class="size-full overflow-hidden rounded-t-lg border border-b-0 border-white/15 bg-[#090b0d] text-[#fafafa] flex flex-col">
-                <div class="flex items-center justify-between gap-1.5 border-b border-white/10 bg-[#0f1216] px-2 py-1">
-                  <span class="truncate font-mono text-[9px] font-semibold tracking-tight text-white/95">Seizure Safety System</span>
-                  <span class="font-mono text-[7.5px] text-amber-400">Final-Year Project</span>
+              <div class="size-full overflow-hidden rounded-t-lg border border-b-0 border-[#0f2e2a]/12 bg-[#f7faf6] text-[#0f2e2a] flex flex-col">
+                <div class="flex items-center justify-between gap-1.5 border-b border-[#0f2e2a]/10 bg-[#edf4ef] px-2 py-1">
+                  <div class="flex items-center gap-1.5 min-w-0">
+                    <span class="inline-flex size-3.5 shrink-0 items-center justify-center rounded-[4px] bg-[#0f766e] text-white">
+                      <svg class="size-2.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <path d="M2 12h4l2.5-7 4 14 2.5-7H22" />
+                      </svg>
+                    </span>
+                    <span class="truncate text-[9px] font-semibold tracking-tight text-[#0f2e2a]">Seizure Safety System</span>
+                  </div>
+                  <span class="shrink-0 rounded-full border border-[#0f766e]/25 bg-[#0f766e]/10 px-1.5 py-0.5 font-mono text-[6.5px] font-semibold leading-none text-[#115e59]">Final-Year Project</span>
                 </div>
 
                 <div class="flex-1 p-2 flex flex-col justify-between gap-1.5">
-                  <div class="grid grid-cols-4 gap-1 items-center">
-                    {[
-                      { label: 'Sense', sub: 'MPU6050' },
-                      { label: 'Detect', sub: '5-gate' },
-                      { label: 'Alert', sub: 'GPS + SMS' },
-                      { label: 'Guide', sub: 'Amharic' }
-                    ].map((st, si) => (
-                      <div class="flex flex-col items-center gap-0.5 rounded border border-white/10 bg-white/[0.03] px-0.5 py-1.5">
-                        <span
-                          class={`size-1.5 rounded-full ${si === 3 ? 'bg-amber-400 opacity-90' : 'bg-white/45 opacity-75'}`}
-                        />
-                        <span class="font-mono text-[6.5px] font-medium text-white/90">{st.label}</span>
-                        <span class="font-mono text-[6px] text-white/45">{st.sub}</span>
+                  <div class="grid grid-cols-[1.4fr_1fr] gap-1.5 flex-1 min-h-0">
+                    {/* Armband Monitor Card */}
+                    <div class="rounded-lg border border-[#0f2e2a]/10 bg-white px-2 py-1.5 flex flex-col justify-between gap-1 min-h-0">
+                      <div class="flex items-center justify-between gap-1 font-mono text-[6px] leading-none">
+                        <span class="inline-flex min-w-0 items-center gap-1 font-medium text-[#0f2e2a]/65">
+                          <span class="relative inline-flex size-1.5 shrink-0">
+                            <span class="seizure-pulse absolute inline-flex size-full rounded-full bg-[#0f766e]" />
+                            <span class="relative inline-flex size-1.5 rounded-full bg-[#0f766e]" />
+                          </span>
+                          <span class="truncate">ESP8266 + MPU6050</span>
+                        </span>
+                        <span class="shrink-0 font-semibold text-[#115e59]">5-gate</span>
                       </div>
-                    ))}
+
+                      <svg viewBox="0 0 148 38" class="w-full h-[38px]" aria-hidden="true">
+                        <line x1="0" y1="9" x2="148" y2="9" stroke="#d97706" stroke-width="0.8" stroke-dasharray="2.4 2.4" opacity="0.75" />
+                        <path d="M0 25 H22 L26 22 L30 27 L34 23 L40 25 H58 L62 21 L66 28 L70 24 L76 25 H98 L102 20 L106 29 L110 24 L116 25 H148" fill="none" stroke="#0f766e" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" />
+                        <g class="seizure-spike">
+                          <path d="M100 25 L104 9 L108 33 L112 18 L116 25" fill="none" stroke="#c8402b" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" />
+                        </g>
+                      </svg>
+
+                      <div class="flex items-center justify-between gap-1">
+                        <span class="font-mono text-[5.5px] font-semibold uppercase tracking-wider text-[#0f2e2a]/55">Detect</span>
+                        <div class="flex flex-1 items-center gap-0.5" aria-hidden="true">
+                          {[0, 1, 2, 3, 4].map((g) => (
+                            <span class={`h-1 flex-1 rounded-full ${g === 4 ? 'bg-[#c8402b]' : 'bg-[#0f766e]/30'}`} />
+                          ))}
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* Alert + Amharic Care Stack */}
+                    <div class="flex flex-col gap-1.5 min-h-0">
+                      <div class="flex flex-1 flex-col justify-between rounded-lg bg-[#c8402b] px-2 py-1.5 text-white">
+                        <div class="flex items-center justify-between font-mono text-[6px] leading-none text-white">
+                          <span class="font-semibold tracking-wide">ALERT</span>
+                          <svg class="size-2.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.8 19.8 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.12 4.18 2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.13.96.36 1.9.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.91.34 1.85.57 2.81.7A2 2 0 0 1 22 16.92z" />
+                          </svg>
+                        </div>
+                        <div class="text-[9.5px] font-semibold leading-tight">GPS + SMS</div>
+                        <div class="font-mono text-[5.5px] leading-none text-white">family alerted</div>
+                      </div>
+
+                      <div class="flex flex-1 flex-col justify-between rounded-lg border border-[#0f766e]/20 bg-[#dcefe8] px-2 py-1.5 text-[#0f2e2a]">
+                        <div class="font-mono text-[6px] font-semibold leading-none tracking-wide text-[#0f5f56]">BYSTANDER MODE</div>
+                        <div class="text-[13px] font-semibold leading-tight text-[#0f3d38]">እርዳታ</div>
+                        <div class="font-mono text-[5.5px] leading-none text-[#0f5f56]">Amharic voice guide</div>
+                      </div>
+                    </div>
                   </div>
 
-                  <div class="grid grid-cols-2 gap-1 font-mono text-[7px]">
-                    <div class="rounded border border-white/10 bg-white/[0.03] px-1.5 py-1">
-                      <div class="text-white/45">CARE LOOP</div>
-                      <div class="font-semibold text-white/95">Before · During · After</div>
-                    </div>
-                    <div class="rounded border border-white/10 bg-white/[0.03] px-1.5 py-1">
-                      <div class="text-white/45">PROTOTYPE</div>
-                      <div class="font-semibold text-emerald-400">Bench working</div>
-                    </div>
-                  </div>
-
-                  <div class="flex items-center justify-between rounded border border-white/10 bg-white/[0.04] px-1.5 py-0.5 font-mono text-[7px] text-white/70">
-                    <span>Low-cost · Offline-first</span>
-                    <span class="text-amber-300">Amharic voice</span>
+                  {/* Care Loop Footer Strip */}
+                  <div class="flex items-center justify-between gap-1 rounded-md border border-[#0f2e2a]/10 bg-white px-1.5 py-1 font-mono text-[6.5px] leading-none">
+                    <span class="truncate text-[#0f2e2a]/65">
+                      <span class="font-semibold uppercase tracking-wide text-[#0f2e2a]/50">Care loop</span>
+                      <span class="mx-1 text-[#0f2e2a]/30">·</span>
+                      <span class="font-medium text-[#0f2e2a]/85">Before · During · After</span>
+                    </span>
+                    <span class="inline-flex shrink-0 items-center gap-1 font-semibold text-[#115e59]">
+                      <span class="size-1.5 rounded-full bg-[#0f766e]" />
+                      Bench working
+                    </span>
                   </div>
                 </div>
               </div>
