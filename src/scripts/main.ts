@@ -919,7 +919,7 @@ function lazyInitFooterTopography() {
   }
 
   let loaded = false;
-  const load = () => {
+  const mount = () => {
     if (loaded) return;
     loaded = true;
     import('./topography')
@@ -929,8 +929,22 @@ function lazyInitFooterTopography() {
       });
   };
 
+  const load = (immediate = false) => {
+    if (loaded) return;
+    if (immediate) {
+      mount();
+      return;
+    }
+    const ric = (window as Window & { requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number }).requestIdleCallback;
+    if (typeof ric === 'function') {
+      ric(mount, { timeout: 250 });
+    } else {
+      window.setTimeout(mount, 0);
+    }
+  };
+
   if (!('IntersectionObserver' in window)) {
-    load();
+    load(true);
     return;
   }
 
@@ -938,13 +952,38 @@ function lazyInitFooterTopography() {
     (entries) => {
       if (entries.some((e) => e.isIntersecting)) {
         io.disconnect();
-        load();
+        const dist = footer.getBoundingClientRect().top - window.innerHeight;
+        load(dist < 180);
       }
     },
     { rootMargin: '420px 0px' }
   );
   io.observe(footer);
-  window.addEventListener('pagehide', () => io.disconnect(), { once: true });
+
+  // On fast, unconstrained connections, warm the 10.8 KB Topography chunk & compile shaders
+  // during idle time after load so scrolling past GitHub Activity doesn't stall mid-scroll.
+  let idleTimer = 0;
+  if (!perf.slowNetwork && !perf.isLowPower) {
+    const warm = () => {
+      if (loaded) return;
+      io.disconnect();
+      load(false);
+    };
+    const scheduleWarm = () => {
+      idleTimer = window.setTimeout(warm, 900);
+    };
+    if (document.readyState === 'complete') scheduleWarm();
+    else window.addEventListener('load', scheduleWarm, { once: true });
+  }
+
+  window.addEventListener(
+    'pagehide',
+    () => {
+      if (idleTimer) window.clearTimeout(idleTimer);
+      io.disconnect();
+    },
+    { once: true }
+  );
 }
 
 /* ==========================================================================

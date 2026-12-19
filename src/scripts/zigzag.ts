@@ -10,7 +10,7 @@
  * - On phones (< 640px): keeps a clean left-margin rail beside both stations so cards/text stay
  *   unobstructed while still lighting each logo & visible bullet node as the dot passes
  * - Pre-sampled 380-point LUT Float32Array keeps tight rail corners dead-center without DOM thrash
- * - Heavy SVG Gaussian blurs disabled automatically on coarse-pointer / narrow / low-core devices
+ * - Zero SVG Gaussian blur filters — 4-layer pure-vector glow + radial dot run smooth at 60fps
  * - Lands dead-center on #terrain-dock-anchor and fires a real 3D WebGL2 Topography pulse wave
  */
 
@@ -157,13 +157,9 @@ export function initScrollZigZag(): void {
   const pathCore = document.getElementById('zz-path-core') as SVGPathElement | null;
   const waypointGroup = document.getElementById('zz-waypoints') as SVGGElement | null;
   const dotGroup = document.getElementById('zz-dot-group') as SVGGElement | null;
-  const dotHaloMid = dotGroup?.querySelector<SVGCircleElement>('.zz-dot-halo-mid') || null;
   const rippleGroup = document.getElementById('zz-dock-ripple-group') as SVGGElement | null;
   const ripple1 = document.getElementById('zz-dock-ripple-1') as SVGCircleElement | null;
   const ripple2 = document.getElementById('zz-dock-ripple-2') as SVGCircleElement | null;
-  const glowWide = document.getElementById('zz-glow-wide');
-  const glowMid = document.getElementById('zz-glow-mid');
-  const dotGlow = document.getElementById('zz-dot-glow');
   const startAnchor = document.getElementById('zz-start-anchor');
   const dockAnchor = document.getElementById('terrain-dock-anchor');
   const mainContent = document.getElementById('main-content');
@@ -176,26 +172,9 @@ export function initScrollZigZag(): void {
   const perf = getPerfProfile();
   const reduce = perf.reducedMotion;
   const coarse = perf.isCoarsePointer;
-  const lowPower = perf.isLowPower || perf.isConstrained;
   const trailPaths = [pathOuter, pathMid, pathMain, pathCore];
   const ac = new AbortController();
   const { signal } = ac;
-
-  // Disable expensive full-page Gaussian blur filters on mobile / touch / low-end / save-data hardware
-  const syncFilterMode = (width: number) => {
-    const useBlur = !coarse && !lowPower && width >= 768;
-    if (useBlur) {
-      pathOuter.setAttribute('filter', 'url(#zz-glow-wide)');
-      pathMid.setAttribute('filter', 'url(#zz-glow-mid)');
-      dotHaloMid?.setAttribute('filter', 'url(#zz-dot-glow)');
-      svg.dataset.blur = 'on';
-    } else {
-      pathOuter.removeAttribute('filter');
-      pathMid.removeAttribute('filter');
-      dotHaloMid?.removeAttribute('filter');
-      svg.dataset.blur = 'off';
-    }
-  };
 
   // Pre-sampled Lookup Table (LUT) for O(log N) allocation-free scroll updates
   const lutLen = new Float32Array(LUT_SAMPLES + 1);
@@ -317,20 +296,6 @@ export function initScrollZigZag(): void {
   let pulseArmed = true;
   let lastDocked = false;
   let rippleStart = -1;
-
-  const setFilterBounds = (w: number, h: number) => {
-    const pad = 28;
-    const vals: [string, string][] = [
-      ['x', String(-pad)],
-      ['y', String(-pad)],
-      ['width', String(Math.ceil(w + pad * 2))],
-      ['height', String(Math.ceil(h + pad * 2))]
-    ];
-    [glowWide, glowMid, dotGlow].forEach((f) => {
-      if (!f) return;
-      vals.forEach(([k, v]) => f.setAttribute(k, v));
-    });
-  };
 
   const getScrollProgress = () => {
     const maxScroll = Math.max(1, document.documentElement.scrollHeight - window.innerHeight);
@@ -946,8 +911,6 @@ export function initScrollZigZag(): void {
     svg.setAttribute('viewBox', `0 0 ${width} ${height}`);
     svg.style.width = `${width}px`;
     svg.style.height = `${height}px`;
-    setFilterBounds(width, height);
-    syncFilterMode(width);
 
     const cx = width * 0.5;
     let contentLeft = cx - 336;

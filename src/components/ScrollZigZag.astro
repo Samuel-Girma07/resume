@@ -1,6 +1,6 @@
 ---
 ---
-<!-- Full-Page Scroll-Driven Zig-Zag Trail (fine jewel dot & hairline bloom, 1:1 scroll locked) -->
+<!-- Full-Page Scroll-Driven Zig-Zag Trail (4-layer zero-blur vector glow + radial dot) -->
 <svg
   id="scroll-zigzag-svg"
   aria-hidden="true"
@@ -9,26 +9,24 @@
   height="100%"
 >
   <defs>
-    <!-- Compact blur kernels with filterUnits="userSpaceOnUse" so glow never clips & runs fast -->
-    <filter id="zz-glow-wide" filterUnits="userSpaceOnUse" x="0" y="0" width="1440" height="4000">
-      <feGaussianBlur stdDeviation="4.5" result="blurWide" />
-    </filter>
-    <filter id="zz-glow-mid" filterUnits="userSpaceOnUse" x="0" y="0" width="1440" height="4000">
-      <feGaussianBlur stdDeviation="1.6" result="blurMid" />
-    </filter>
-    <filter id="zz-dot-glow" filterUnits="userSpaceOnUse" x="0" y="0" width="1440" height="4000">
-      <feGaussianBlur stdDeviation="3.2" result="dotBlur" />
-      <feMerge>
-        <feMergeNode in="dotBlur" />
-        <feMergeNode in="SourceGraphic" />
-      </feMerge>
-    </filter>
+    <!-- Continuous GPU-free Gaussian-like falloff for the leading dot (replaces full-page feGaussianBlur) -->
+    <radialGradient id="zz-dot-aura" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#fff8ee" stop-opacity="0.58" />
+      <stop offset="28%" stop-color="#fff5e6" stop-opacity="0.28" />
+      <stop offset="58%" stop-color="#fff5e6" stop-opacity="0.09" />
+      <stop offset="100%" stop-color="#fff5e6" stop-opacity="0" />
+    </radialGradient>
+    <radialGradient id="zz-dot-mid-aura" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#ffffff" stop-opacity="0.95" />
+      <stop offset="45%" stop-color="#fffdf8" stop-opacity="0.48" />
+      <stop offset="100%" stop-color="#fff8ee" stop-opacity="0" />
+    </radialGradient>
   </defs>
 
-  <!-- 4-Layer Fine Luminous Trail (disabled SVG blur on mobile/low-core for silky 60fps everywhere) -->
+  <!-- 4-Layer Pure-Vector Luminous Trail (zero offscreen blur raster) -->
   <g id="zz-trail-group" fill="none" stroke-linecap="round" stroke-linejoin="round">
-    <path id="zz-path-outer" class="zz-stroke-outer" filter="url(#zz-glow-wide)" />
-    <path id="zz-path-mid" class="zz-stroke-mid" filter="url(#zz-glow-mid)" />
+    <path id="zz-path-outer" class="zz-stroke-outer" />
+    <path id="zz-path-mid" class="zz-stroke-mid" />
     <path id="zz-path-main" class="zz-stroke-main" />
     <path id="zz-path-core" class="zz-stroke-core" />
   </g>
@@ -44,8 +42,8 @@
 
   <!-- Tiny Leading Pure White Dot (starts seated on the Hero portrait rim socket at scroll=0) -->
   <g id="zz-dot-group">
-    <circle class="zz-dot-halo-outer" cx="0" cy="0" r="9.5" />
-    <circle class="zz-dot-halo-mid" cx="0" cy="0" r="5.2" filter="url(#zz-dot-glow)" />
+    <circle class="zz-dot-halo-outer" cx="0" cy="0" r="14.5" fill="url(#zz-dot-aura)" />
+    <circle class="zz-dot-halo-mid" cx="0" cy="0" r="6.4" fill="url(#zz-dot-mid-aura)" />
     <circle class="zz-dot-core" cx="0" cy="0" r="2.4" />
   </g>
 </svg>
