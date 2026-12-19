@@ -9,6 +9,7 @@ interface CertificateInfo {
   signerRole: string;
   year: string;
   preview: string;
+  thumb?: string;
   pdf: string;
   alt: string;
   summary: string;
@@ -114,10 +115,10 @@ const credential = profile.achievements
                   ></span>
                   <span class="relative block overflow-hidden rounded-[7px] bg-[#f7f3ea] p-[3px] shadow-[0_8px_18px_rgba(0,0,0,0.35)]">
                     <img
-                      src={item.certificate.preview}
+                      src={item.certificate.thumb ?? item.certificate.preview}
                       alt=""
-                      width="1920"
-                      height="1277"
+                      width="680"
+                      height="452"
                       loading="lazy"
                       decoding="async"
                       class="block aspect-[1920/1277] w-full rounded-[4px] object-cover motion-safe:transition-transform motion-safe:duration-500 motion-safe:ease-[cubic-bezier(0.22,1,0.36,1)] motion-safe:group-hover/ach:scale-[1.015]"
@@ -238,10 +239,10 @@ const credential = profile.achievements
                 ></span>
                 <span class="relative block overflow-hidden rounded-[7px] bg-[#f7f3ea] p-[3px] shadow-[0_8px_18px_rgba(0,0,0,0.35)]">
                   <img
-                    src={item.certificate.preview}
+                    src={item.certificate.thumb ?? item.certificate.preview}
                     alt=""
-                    width="1920"
-                    height="1277"
+                    width="680"
+                    height="452"
                     loading="lazy"
                     decoding="async"
                     class="block aspect-[1920/1277] w-full rounded-[4px] object-cover motion-safe:transition-transform motion-safe:duration-500 motion-safe:ease-[cubic-bezier(0.22,1,0.36,1)] motion-safe:group-hover/ach:scale-[1.015]"
@@ -346,10 +347,12 @@ const credential = profile.achievements
 
         <div class="relative rounded-[10px] bg-[#f7f3ea] p-1.5 shadow-[0_24px_60px_rgba(0,0,0,0.5)] sm:p-2">
           <img
-            src={credential.preview}
+            src={credential.thumb ?? credential.preview}
+            data-full-src={credential.preview}
             alt={credential.alt}
-            width="1920"
-            height="1277"
+            width="1440"
+            height="958"
+            loading="lazy"
             decoding="async"
             class="block aspect-[1920/1277] w-full rounded-[6px] object-cover"
           />

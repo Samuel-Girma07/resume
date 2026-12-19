@@ -21,18 +21,31 @@ export function initMagnetButtons(): void {
 
   document.querySelectorAll<HTMLElement>('[data-magnet]').forEach((el) => {
     const strength = 3.2;
+    let raf = 0;
+    let lastX = 0;
+    let lastY = 0;
 
     el.addEventListener('pointermove', (ev) => {
       const e = ev as PointerEvent;
       if (e.pointerType === 'touch') return;
-      const rect = el.getBoundingClientRect();
-      const nx = ((e.clientX - rect.left) / rect.width - 0.5) * 2;
-      const ny = ((e.clientY - rect.top) / rect.height - 0.5) * 2;
-      el.dataset.magnetActive = 'true';
-      el.style.transform = `translate3d(${(nx * strength).toFixed(2)}px, ${(ny * strength).toFixed(2)}px, 0)`;
+      lastX = e.clientX;
+      lastY = e.clientY;
+      if (raf) return;
+      raf = requestAnimationFrame(() => {
+        raf = 0;
+        const rect = el.getBoundingClientRect();
+        const nx = ((lastX - rect.left) / rect.width - 0.5) * 2;
+        const ny = ((lastY - rect.top) / rect.height - 0.5) * 2;
+        el.dataset.magnetActive = 'true';
+        el.style.transform = `translate3d(${(nx * strength).toFixed(2)}px, ${(ny * strength).toFixed(2)}px, 0)`;
+      });
     }, { passive: true });
 
     el.addEventListener('pointerleave', () => {
+      if (raf) {
+        cancelAnimationFrame(raf);
+        raf = 0;
+      }
       el.dataset.magnetActive = 'false';
       el.style.transform = '';
     }, { passive: true });
@@ -43,17 +56,28 @@ export function initDynamicCards(): void {
   const cards = document.querySelectorAll<HTMLElement>('[data-dynamic-card]');
   if (!cards.length) return;
 
+  const perf = getPerfProfile();
   const allowTilt = isFinePointer() && !isReducedMotion();
+  const skipHoverPreload = perf.saveData || perf.slowNetwork;
 
   cards.forEach((card) => {
-    // 1. Pointer spotlight + neutral border glow (no 3D tilt skew or glare wash)
+    // 1. Pointer spotlight + neutral border glow (rAF-coalesced, zero layout thrash)
     if (allowTilt) {
+      let spotRaf = 0;
+      let spotX = 0;
+      let spotY = 0;
       card.addEventListener('pointermove', (ev) => {
         const e = ev as PointerEvent;
         if (e.pointerType === 'touch') return;
-        const rect = card.getBoundingClientRect();
-        card.style.setProperty('--mx', `${(e.clientX - rect.left).toFixed(1)}px`);
-        card.style.setProperty('--my', `${(e.clientY - rect.top).toFixed(1)}px`);
+        spotX = e.clientX;
+        spotY = e.clientY;
+        if (spotRaf) return;
+        spotRaf = requestAnimationFrame(() => {
+          spotRaf = 0;
+          const rect = card.getBoundingClientRect();
+          card.style.setProperty('--mx', `${(spotX - rect.left).toFixed(1)}px`);
+          card.style.setProperty('--my', `${(spotY - rect.top).toFixed(1)}px`);
+        });
       }, { passive: true });
     }
 
@@ -93,7 +117,9 @@ export function initDynamicCards(): void {
         });
       };
 
-      card.addEventListener('pointerenter', preloadSlides, { once: true, passive: true });
+      if (!skipHoverPreload) {
+        card.addEventListener('pointerenter', preloadSlides, { once: true, passive: true });
+      }
 
       mediaZone.addEventListener('pointermove', (ev) => {
         const e = ev as PointerEvent;
@@ -215,6 +241,7 @@ export function initHeatmapTooltips(): void {
     if (!cell) return;
     const date = cell.dataset.ghDate || '';
     const lvl = Number(cell.dataset.ghLevel || 0);
+    if (!cell.title) cell.title = `${date} · Level ${lvl}`;
     tip.textContent = `${date} · ${LABELS[lvl] || LABELS[0]}`;
     tip.dataset.visible = 'true';
   };

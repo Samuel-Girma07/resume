@@ -519,6 +519,20 @@
   backdrop-filter: blur(10px);
   -webkit-backdrop-filter: blur(10px);
 }
+html[data-perf="low"] .certificate-dialog::backdrop {
+  background: rgba(2, 6, 12, 0.92);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+html[data-perf="low"] .seizure-hint,
+html[data-perf="low"] .seizure-toggle {
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  background: rgba(255, 255, 255, 0.92);
+}
+html[data-perf="low"] .seizure-toggle[data-exploded="true"] {
+  background: #0f2e2a;
+}
 .certificate-dialog[open] {
   animation: certificateDialogIn 320ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
@@ -581,10 +595,23 @@
   animation: popSlideLeft 260ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
-/* Heatmap custom tooltip pill */
+/* Heatmap cells & custom tooltip pill (pure CSS level mapping removes 371 inline styles) */
 .gh-cell {
+  display: block;
+  width: 9px;
+  height: 9px;
+  border-radius: 2px;
   transition: transform 140ms ease, filter 140ms ease;
 }
+.gh-cell-empty {
+  opacity: 0;
+  pointer-events: none;
+}
+.gh-cell[data-gh-level="0"] { background-color: var(--gh-0); }
+.gh-cell[data-gh-level="1"] { background-color: var(--gh-1); }
+.gh-cell[data-gh-level="2"] { background-color: var(--gh-2); }
+.gh-cell[data-gh-level="3"] { background-color: var(--gh-3); }
+.gh-cell[data-gh-level="4"] { background-color: var(--gh-4); }
 .gh-cell:hover {
   transform: scale(1.35);
   filter: brightness(1.18);

@@ -8,6 +8,13 @@
 
 import { getPerfProfile } from './perf';
 
+// Precomputed 256-entry white opacity LUT eliminates per-square rgba() string allocations
+const WHITE_ALPHA_LUT: string[] = Array.from(
+  { length: 256 },
+  (_, i) => `rgba(255,255,255,${(i / 255).toFixed(3)})`
+);
+const TWO_PI = Math.PI * 2;
+
 export function initFlickeringGrids(): void {
   const canvases = document.querySelectorAll<HTMLCanvasElement>('[data-flickering-grid]');
   if (!canvases.length) return;
@@ -32,6 +39,9 @@ export function initFlickeringGrids(): void {
 
     let cols = 0;
     let rows = 0;
+    let lastW = 0;
+    let lastH = 0;
+    let lastDpr = 0;
     let dpr = Math.min(window.devicePixelRatio || 1, perf.dprCap);
     let squares = new Float32Array(0);
     let inView = false;
@@ -65,6 +75,10 @@ export function initFlickeringGrids(): void {
       const w = Math.max(1, Math.floor(rect.width));
       const h = Math.max(1, Math.floor(rect.height));
       dpr = Math.min(window.devicePixelRatio || 1, perf.dprCap);
+      if (w === lastW && h === lastH && dpr === lastDpr) return;
+      lastW = w;
+      lastH = h;
+      lastDpr = dpr;
       canvas.width = Math.floor(w * dpr);
       canvas.height = Math.floor(h * dpr);
       canvas.style.width = `${w}px`;
@@ -80,37 +94,42 @@ export function initFlickeringGrids(): void {
     };
 
     const draw = () => {
-      const rgb = '255,255,255';
       ctx.clearRect(0, 0, canvas.width, canvas.height);
 
       const rSq = hoverRadius * hoverRadius;
+      const usePointer = pointerActive && !staticOnly && !perf.isCoarsePointer;
+      const baseSzPx = Math.max(1, Math.round(squareSize * dpr));
       for (let c = 0; c < cols; c++) {
         const cx = c * pitch;
+        const colOffset = c * rows;
+        const dx = cx - smoothX;
+        const dxSq = dx * dx;
+        const checkPtrCol = usePointer && dxSq < rSq;
         for (let r = 0; r < rows; r++) {
           const cy = r * pitch;
-          let op = squares[c * rows + r];
-          let sz = squareSize;
+          let op = squares[colOffset + r];
+          let szPx = baseSzPx;
+          let xPx = Math.round(cx * dpr);
+          let yPx = Math.round(cy * dpr);
 
-          if (pointerActive && !staticOnly && !perf.isCoarsePointer) {
-            const dx = cx - smoothX;
+          if (checkPtrCol) {
             const dy = cy - smoothY;
-            const distSq = dx * dx + dy * dy;
+            const distSq = dxSq + dy * dy;
             if (distSq < rSq) {
               const factor = 1 - Math.sqrt(distSq) / hoverRadius;
               op = Math.min(0.6, op + 0.16 * factor);
-              sz = squareSize * (1 + 0.3 * factor);
+              const sz = squareSize * (1 + 0.3 * factor);
+              const offset = (sz - squareSize) * 0.5;
+              szPx = Math.max(1, Math.round(sz * dpr));
+              xPx = Math.round((cx - offset) * dpr);
+              yPx = Math.round((cy - offset) * dpr);
             }
           }
 
           if (op <= 0.005) continue;
-          ctx.fillStyle = `rgba(${rgb},${op.toFixed(3)})`;
-          const offset = (sz - squareSize) * 0.5;
-          ctx.fillRect(
-            Math.round((cx - offset) * dpr),
-            Math.round((cy - offset) * dpr),
-            Math.max(1, Math.round(sz * dpr)),
-            Math.max(1, Math.round(sz * dpr))
-          );
+          const lutIdx = op >= 1 ? 255 : (op * 255 + 0.5) | 0;
+          ctx.fillStyle = WHITE_ALPHA_LUT[lutIdx];
+          ctx.fillRect(xPx, yPx, szPx, szPx);
         }
       }
     };
@@ -211,10 +230,11 @@ export function initFlickeringGrids(): void {
   });
 }
 
-/* Fast deterministic value noise + 3-octave fBM matching HalftoneField aesthetics */
+/* Fast trig-free integer hash + 3-octave fBM matching HalftoneField aesthetics */
 function hash2(x: number, y: number): number {
-  const s = Math.sin(x * 127.1 + y * 311.7) * 43758.5453123;
-  return s - Math.floor(s);
+  let h = Math.imul(x | 0, 374761393) + Math.imul(y | 0, 668265263);
+  h = Math.imul(h ^ (h >>> 13), 1274126177);
+  return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
 }
 
 function noise2(x: number, y: number): number {
@@ -306,6 +326,8 @@ export function initHalftoneFields(): void {
     const mode = canvas.dataset.halftone || 'project';
     const alwaysActive = canvas.dataset.alwaysActive === 'true';
     const quietZone = canvas.dataset.quiet === 'true';
+    const toastHost = alwaysActive ? canvas.closest<HTMLElement>('.launch-toast') : null;
+    const isHostVisible = () => !toastHost || toastHost.dataset.visible === 'true';
     const triggerSel = canvas.dataset.triggerSelector;
     let triggerEl: Element | null = canvas.parentElement;
     if (triggerSel) {
@@ -366,14 +388,22 @@ export function initHalftoneFields(): void {
 
       const cols = Math.ceil(w / pitch);
       const rows = Math.ceil(h / pitch);
-      const scale = Math.max(w, h) || 1;
+      const invScale = 1 / (Math.max(w, h) || 1);
+      const tShiftX = time * 0.06;
+      const tShiftY = time * 0.04;
+      const usePtr = ptrInside && !staticOnly && !perf.isCoarsePointer;
+      const invLensDenom = 1 / (78 * 78);
 
       for (let c = 0; c < cols; c++) {
         const x = c * pitch + pitch * 0.5;
+        const xDpr = x * dpr;
+        const qx = x * invScale * 2.2 + tShiftX;
+        const dxOrigin = x - originX;
+        const dxPtr = x - smoothX;
         for (let r = 0; r < rows; r++) {
           const y = r * pitch + pitch * 0.5;
 
-          const distFromOrigin = Math.hypot(x - originX, y - originY);
+          const distFromOrigin = Math.hypot(dxOrigin, y - originY);
           const mask = alwaysActive
             ? 1
             : smoothstep(waveRadius + 22, waveRadius - 22, distFromOrigin);
@@ -390,18 +420,21 @@ export function initHalftoneFields(): void {
             if (qMask <= 0.05) continue;
           }
 
-          const qx = (x / scale) * 2.2 + time * 0.06;
-          const qy = (y / scale) * 2.2 - time * 0.04;
+          const qy = y * invScale * 2.2 - tShiftY;
           const n = fbm(qx, qy);
           let v = smoothstep(0.35, 0.72, n);
 
           let hiMix = 0;
-          if (ptrInside && !staticOnly && !perf.isCoarsePointer) {
-            const dc = Math.hypot(x - smoothX, y - smoothY);
-            const lens = Math.exp(-(dc * dc) / (78 * 78));
-            const ripple = vel * Math.sin(dc / 9 - time * 7) * Math.exp(-dc / 115);
-            v = Math.min(1, v + lens * 0.55 + Math.max(0, ripple) * 0.25);
-            hiMix = lens;
+          if (usePtr) {
+            const dyPtr = y - smoothY;
+            const dcSq = dxPtr * dxPtr + dyPtr * dyPtr;
+            if (dcSq < 36000) {
+              const dc = Math.sqrt(dcSq);
+              const lens = Math.exp(-dcSq * invLensDenom);
+              const ripple = vel * Math.sin(dc / 9 - time * 7) * Math.exp(-dc / 115);
+              v = Math.min(1, v + lens * 0.55 + Math.max(0, ripple) * 0.25);
+              hiMix = lens;
+            }
           }
 
           // Wave front swell
@@ -421,16 +454,16 @@ export function initHalftoneFields(): void {
             cb += (palette.hi[2] - cb) * hiMix * 0.8;
           }
 
-          ctx.fillStyle = `rgb(${Math.round(cr)},${Math.round(cg)},${Math.round(cb)})`;
+          ctx.fillStyle = `rgb(${cr | 0},${cg | 0},${cb | 0})`;
           ctx.beginPath();
-          ctx.arc(x * dpr, y * dpr, radius * dpr, 0, Math.PI * 2);
+          ctx.arc(xDpr, y * dpr, radius * dpr, 0, TWO_PI);
           ctx.fill();
         }
       }
     };
 
     const tick = (now: number) => {
-      if (!inView || document.hidden) {
+      if (!inView || document.hidden || !isHostVisible()) {
         rafId = 0;
         return;
       }
@@ -478,7 +511,7 @@ export function initHalftoneFields(): void {
     };
 
     const kick = () => {
-      if (!rafId && inView && !document.hidden) {
+      if (!rafId && inView && !document.hidden && isHostVisible()) {
         lastTs = performance.now();
         rafId = requestAnimationFrame(tick);
       }
@@ -558,8 +591,22 @@ export function initHalftoneFields(): void {
     const ro = new ResizeObserver(resize);
     if (canvas.parentElement) ro.observe(canvas.parentElement);
 
+    let mo: MutationObserver | null = null;
+    if (toastHost) {
+      mo = new MutationObserver(() => {
+        if (isHostVisible()) {
+          render();
+          if (!staticOnly && !perf.isLowPower) kick();
+        } else if (rafId) {
+          cancelAnimationFrame(rafId);
+          rafId = 0;
+        }
+      });
+      mo.observe(toastHost, { attributes: true, attributeFilter: ['data-visible'] });
+    }
+
     document.addEventListener('visibilitychange', () => {
-      if (!document.hidden && inView && !staticOnly && (alwaysActive ? !perf.isLowPower : isActive)) kick();
+      if (!document.hidden && inView && isHostVisible() && !staticOnly && (alwaysActive ? !perf.isLowPower : isActive)) kick();
       else if (document.hidden && rafId) {
         cancelAnimationFrame(rafId);
         rafId = 0;
@@ -571,6 +618,7 @@ export function initHalftoneFields(): void {
       rafId = 0;
       io.disconnect();
       ro.disconnect();
+      mo?.disconnect();
       ac.abort();
     }, { once: true });
 

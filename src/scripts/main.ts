@@ -514,7 +514,7 @@ function initProjectDrawers() {
 
   /* --- HUKM Slide Switcher + 7-Step RAG Pipeline --- */
   const HUKM_SLIDES = [
-    { src: '/projects/hukm-slide2.png', caption: 'Bilingual Legal Resources (EN · አማ)' },
+    { src: '/projects/hukm-slide2.webp', caption: 'Bilingual Legal Resources (EN · አማ)' },
     { src: '/projects/hukm-slide1.webp', caption: 'Ask a Legal Question in Plain Language' }
   ];
   const hukmImg = document.getElementById('hukm-drawer-img') as HTMLImageElement | null;

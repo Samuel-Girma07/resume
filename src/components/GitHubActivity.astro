@@ -124,12 +124,10 @@ const peakMonthActiveDays = peakMonthEntry ? peakMonthEntry[1].active : 0;
                 <span
                   data-gh-date={day.date}
                   data-gh-level={day.level}
-                  title={`${day.date} · Level ${day.level}`}
-                  class="gh-cell block size-[9px] rounded-[2px]"
-                  style={`background-color: ${levelVar(day.level)};`}
+                  class="gh-cell"
                 />
               ) : (
-                <span class="block size-[9px] rounded-[2px] opacity-0" aria-hidden="true" />
+                <span class="gh-cell gh-cell-empty" aria-hidden="true" />
               )
             )
           )}

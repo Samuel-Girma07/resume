@@ -111,6 +111,7 @@
         "signerRole": "Country General Manager",
         "year": "2026",
         "preview": "/certificates/alx-accessibility-hackathon-2026-participation.webp",
+        "thumb": "/certificates/alx-accessibility-hackathon-2026-participation-thumb.webp",
         "pdf": "/certificates/alx-accessibility-hackathon-2026-participation.pdf",
         "alt": "ALX Accessibility Hackathon 2026 Certificate of Participation presented to Samuel Girma, signed by Mirafe Gebriel Marcos, Country General Manager at ALX Ethiopia | Sand Technologies.",
         "summary": "Presented to Samuel Girma for taking part in the two-day Accessibility Hackathon 2026 — building solutions that remove digital barriers for persons with disabilities, refugees, displaced persons, and returnees across Ethiopia."
@@ -197,7 +198,7 @@
       "description": "Architected a RAG pipeline over the Ethiopian Criminal Code (Proclamation 414/2004) using Supabase PostgreSQL with pgvector embeddings, 7-step NVIDIA NIM reasoning, confidence-rated cited answers, bilingual legal resources (EN · አማ), multi-turn chat, and Redis rate limiting.",
       "stack": ["Next.js 14", "TypeScript", "Tailwind CSS", "Supabase", "pgvector", "Redis", "NVIDIA NIM"],
       "previewType": "screenshots",
-      "images": ["/projects/hukm-slide2.png", "/projects/hukm-slide1.webp"],
+      "images": ["/projects/hukm-slide2.webp", "/projects/hukm-slide1.webp"],
       "liveUrl": "https://hukm-et.vercel.app/",
       "githubUrl": "https://github.com/Samuel-Girma07"
     },

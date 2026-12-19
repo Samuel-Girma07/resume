@@ -43,6 +43,13 @@ export function initCredentialDialog(): void {
         }
         lastFocus = trigger;
         previousOverflow = document.body.style.overflow;
+        // Upgrade dialog image from cached thumbnail to full resolution on first open
+        dialog.querySelectorAll<HTMLImageElement>('img[data-full-src]').forEach((img) => {
+          const full = img.dataset.fullSrc;
+          if (full && img.getAttribute('src') !== full) {
+            img.src = full;
+          }
+        });
         dialog.showModal();
         document.body.style.overflow = 'hidden';
       });
