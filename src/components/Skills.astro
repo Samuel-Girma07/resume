@@ -1,9 +1,8 @@
 ---
 import profile from '../data/profile.json';
-import gh from '../data/github-activity.json';
 import ghRepos from '../data/github-repos.json';
 
-type EvidenceKind = 'drawer' | 'project' | 'extra-project' | 'experience' | 'achievement' | 'github' | 'education';
+type EvidenceKind = 'drawer' | 'project' | 'extra-project' | 'experience' | 'achievement';
 
 interface EvidenceRef {
   kind: EvidenceKind;
@@ -22,7 +21,6 @@ const ALIASES: Record<string, string[]> = {
   'React': ['react'],
   'Tailwind CSS': ['tailwind css'],
   'Web Components': ['web components', 'shadow dom'],
-  'shadcn/ui': ['shadcn/ui'],
   'Zustand': ['zustand'],
   'TanStack Query': ['tanstack query'],
   'Recharts': ['recharts'],
@@ -37,9 +35,7 @@ const ALIASES: Record<string, string[]> = {
   'pgvector': ['pgvector'],
   'Playwright': ['playwright'],
   'Docker': ['docker'],
-  'Python': ['python'],
-  'PHP': ['php'],
-  'Kotlin': ['kotlin']
+  'Python': ['python']
 };
 
 const matchesAny = (haystack: string[], terms: string[]) =>
@@ -111,25 +107,6 @@ for (const skill of profile.skills) {
         context: ach.year
       });
     }
-  }
-
-  // 4. Special truthful grounding for tooling / core CS languages not listed on a project card
-  if (skill.name === 'Git') {
-    refs.push({
-      kind: 'github',
-      target: 'github-activity',
-      label: `@${gh.username}`,
-      context: `${gh.total} contribs`
-    });
-  }
-
-  if (refs.length === 0 && (skill.name === 'Java' || skill.name === 'C++')) {
-    refs.push({
-      kind: 'education',
-      target: 'education',
-      label: profile.education[0].institution,
-      context: 'CS Coursework'
-    });
   }
 
   evidenceBySkill[skill.name] = refs;

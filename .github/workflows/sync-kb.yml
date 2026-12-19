@@ -29,7 +29,6 @@ jobs:
 
           const ALLOWLIST = new Set([
             'cv-builder-platform',
-            'lingoflow-translation-tool',
             'pdf-parser-service',
             'act-gpa-calculator',
             'Techshop-Ethiopia'

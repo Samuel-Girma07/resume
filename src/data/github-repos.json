@@ -15,13 +15,6 @@
       "url": "https://github.com/Samuel-Girma07/cv-builder-platform"
     },
     {
-      "name": "lingoflow-translation-tool",
-      "owner": "Samuel-Girma07",
-      "description": "AI-Powered Language Translation Tool built with Next.js, TypeScript, Tailwind CSS & shadcn/ui",
-      "tech": ["TypeScript", "Next.js"],
-      "url": "https://github.com/Samuel-Girma07/lingoflow-translation-tool"
-    },
-    {
       "name": "pdf-parser-service",
       "owner": "Samuel-Girma07",
       "description": "Python PDF document & resume parsing service",

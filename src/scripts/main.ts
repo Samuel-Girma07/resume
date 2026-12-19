@@ -810,6 +810,9 @@ function initToastAndPalette() {
     if (/study|lens|fsrs/.test(low)) {
       return 'StudyLens (https://study-lens-blue.vercel.app/) is a study workspace combining smart resource search, spaced-repetition flashcards, and progress charts.';
     }
+    if (/seizure|epilep|armband|tinyml|bystander/.test(low)) {
+      return 'Samuel is currently building a Seizure Safety System as his final-year project: a low-cost wearable armband and offline Amharic app that detects seizures and guides family and bystanders through care before, during, and after a seizure. A breadboard prototype is working, and data collection plus TinyML experiments are next.';
+    }
     if (/contact|email|hire|phone|linkedin/.test(low)) {
       return 'You can reach Samuel at samuelgirmakebenessa@gmail.com, +251 948 998 804, or https://linkedin.com/in/samuel-girma (Addis Ababa, Ethiopia).';
     }

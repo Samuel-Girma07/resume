@@ -14,11 +14,14 @@ const extraRepoProjects = extraProjects.filter((p) => p.previewType === 'code-pl
 
   <!-- Primary 4 Dynamic Cards (2-col grid + halftone hover reveal + frame recess) -->
   <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-    {primaryProjects.map((proj, idx) => (
+    {primaryProjects.map((proj, idx) => {
+      const isTrailingOdd =
+        primaryProjects.length % 2 === 1 && idx === primaryProjects.length - 1;
+      return (
       <article
         data-dynamic-card
         data-project-id={proj.id}
-        class="dynamic-card group/card blur-fade flex flex-col overflow-hidden rounded-[12px] border border-border bg-card transition-colors hover:border-foreground/25"
+        class={`dynamic-card group/card blur-fade flex flex-col overflow-hidden rounded-[12px] border border-border bg-card transition-colors hover:border-foreground/25 ${isTrailingOdd ? 'sm:col-span-2 sm:flex-row' : ''}`}
         style={`--delay: ${220 + idx * 35}ms;`}
       >
         {/* Top Media / HalftoneField Hover-Reveal Header (inset so bloom rims frame) */}
@@ -28,7 +31,7 @@ const extraRepoProjects = extraProjects.filter((p) => p.previewType === 'code-pl
           role={proj.interactiveDrawer ? 'button' : undefined}
           tabindex={proj.interactiveDrawer ? 0 : undefined}
           aria-label={proj.interactiveDrawer ? `Explore ${proj.name}` : undefined}
-          class={`relative aspect-[16/8.2] w-full overflow-hidden border-b border-border bg-[#0e0c0b] ${proj.interactiveDrawer ? 'cursor-pointer' : ''}`}
+          class={`relative overflow-hidden bg-[#0e0c0b] ${isTrailingOdd ? 'aspect-[16/8.2] w-full border-b border-border sm:aspect-auto sm:min-h-[172px] sm:w-[48%] sm:shrink-0 sm:border-b-0 sm:border-r' : 'aspect-[16/8.2] w-full border-b border-border'} ${proj.interactiveDrawer ? 'cursor-pointer' : ''}`}
         >
           <canvas
             data-halftone="project"
@@ -178,6 +181,50 @@ const extraRepoProjects = extraProjects.filter((p) => p.previewType === 'code-pl
                 </div>
               </div>
             )}
+
+            {proj.previewType === 'seizure-ui' && (
+              <div class="size-full overflow-hidden rounded-t-lg border border-b-0 border-white/15 bg-[#090b0d] text-[#fafafa] flex flex-col">
+                <div class="flex items-center justify-between gap-1.5 border-b border-white/10 bg-[#0f1216] px-2 py-1">
+                  <span class="truncate font-mono text-[9px] font-semibold tracking-tight text-white/95">Seizure Safety System</span>
+                  <span class="font-mono text-[7.5px] text-amber-400">Final-Year Project</span>
+                </div>
+
+                <div class="flex-1 p-2 flex flex-col justify-between gap-1.5">
+                  <div class="grid grid-cols-4 gap-1 items-center">
+                    {[
+                      { label: 'Sense', sub: 'MPU6050' },
+                      { label: 'Detect', sub: '5-gate' },
+                      { label: 'Alert', sub: 'GPS + SMS' },
+                      { label: 'Guide', sub: 'Amharic' }
+                    ].map((st, si) => (
+                      <div class="flex flex-col items-center gap-0.5 rounded border border-white/10 bg-white/[0.03] px-0.5 py-1.5">
+                        <span
+                          class={`size-1.5 rounded-full ${si === 3 ? 'bg-amber-400 opacity-90' : 'bg-white/45 opacity-75'}`}
+                        />
+                        <span class="font-mono text-[6.5px] font-medium text-white/90">{st.label}</span>
+                        <span class="font-mono text-[6px] text-white/45">{st.sub}</span>
+                      </div>
+                    ))}
+                  </div>
+
+                  <div class="grid grid-cols-2 gap-1 font-mono text-[7px]">
+                    <div class="rounded border border-white/10 bg-white/[0.03] px-1.5 py-1">
+                      <div class="text-white/45">CARE LOOP</div>
+                      <div class="font-semibold text-white/95">Before · During · After</div>
+                    </div>
+                    <div class="rounded border border-white/10 bg-white/[0.03] px-1.5 py-1">
+                      <div class="text-white/45">PROTOTYPE</div>
+                      <div class="font-semibold text-emerald-400">Bench working</div>
+                    </div>
+                  </div>
+
+                  <div class="flex items-center justify-between rounded border border-white/10 bg-white/[0.04] px-1.5 py-0.5 font-mono text-[7px] text-white/70">
+                    <span>Low-cost · Offline-first</span>
+                    <span class="text-amber-300">Amharic voice</span>
+                  </div>
+                </div>
+              </div>
+            )}
           </div>
 
           {/* Anchored Outside .project-frame: Touch-Friendly Multi-Screenshot Scrub Segments */}
@@ -205,7 +252,7 @@ const extraRepoProjects = extraProjects.filter((p) => p.previewType === 'code-pl
         </div>
 
         {/* Card Body */}
-        <div class="relative z-10 flex flex-1 flex-col gap-2.5 p-3.5">
+        <div class={`relative z-10 flex flex-1 flex-col gap-2.5 p-3.5 ${isTrailingOdd ? 'sm:justify-center' : ''}`}>
           <div class="flex items-center justify-between gap-2">
             <h3 class="truncate text-sm font-semibold text-foreground" title={proj.name}>
               {'cardTitle' in proj && proj.cardTitle ? proj.cardTitle : proj.name}
@@ -226,6 +273,15 @@ const extraRepoProjects = extraProjects.filter((p) => p.previewType === 'code-pl
                 NDA · Production
               </span>
             )}
+            {proj.status === 'Ongoing' && (
+              <span
+                class="inline-flex shrink-0 items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-medium leading-none"
+                style="background-color: var(--ongoing-bg); color: var(--ongoing-fg);"
+              >
+                <span class="size-1.5 rounded-full" style="background-color: var(--ongoing-dot);" aria-hidden="true" />
+                Ongoing
+              </span>
+            )}
           </div>
 
           <p class="line-clamp-2 text-xs leading-relaxed text-muted-foreground">
@@ -237,58 +293,61 @@ const extraRepoProjects = extraProjects.filter((p) => p.previewType === 'code-pl
             {proj.stack.slice(0, 3).join(' · ')}{proj.stack.length > 3 ? ` +${proj.stack.length - 3}` : ''}
           </p>
 
-          <div class="mt-auto flex items-center justify-between gap-2 pt-1.5">
-            <div class="flex items-center gap-2">
-              {proj.interactiveDrawer && (
-                <button
-                  type="button"
-                  data-open-drawer={proj.interactiveDrawer}
-                  class="btn-specular inline-flex cursor-pointer items-center gap-1 rounded-[8px] border border-border bg-secondary/70 px-2.5 py-1 text-xs font-medium text-foreground transition-colors hover:bg-accent"
-                >
-                  <span>
-                    {proj.interactiveDrawer === 'emebet'
-                      ? 'Try Demo'
-                      : 'How It Works'}
-                  </span>
-                  <svg class="size-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                    <path d="M5 12h14" /><path d="m12 5 7 7-7 7" />
-                  </svg>
-                </button>
-              )}
-            </div>
+          {(proj.interactiveDrawer || proj.githubUrl || proj.liveUrl) && (
+            <div class="mt-auto flex items-center justify-between gap-2 pt-1.5">
+              <div class="flex items-center gap-2">
+                {proj.interactiveDrawer && (
+                  <button
+                    type="button"
+                    data-open-drawer={proj.interactiveDrawer}
+                    class="btn-specular inline-flex cursor-pointer items-center gap-1 rounded-[8px] border border-border bg-secondary/70 px-2.5 py-1 text-xs font-medium text-foreground transition-colors hover:bg-accent"
+                  >
+                    <span>
+                      {proj.interactiveDrawer === 'emebet'
+                        ? 'Try Demo'
+                        : 'How It Works'}
+                    </span>
+                    <svg class="size-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                      <path d="M5 12h14" /><path d="m12 5 7 7-7 7" />
+                    </svg>
+                  </button>
+                )}
+              </div>
 
-            <div class="flex items-center gap-2.5">
-              {proj.githubUrl && (
-                <a
-                  href={proj.githubUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  class="inline-flex items-center gap-1 text-xs font-medium text-muted-foreground transition-colors hover:text-foreground"
-                >
-                  <span>GitHub</span>
-                  <svg class="size-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                    <path d="M7 7h10v10" /><path d="M7 17 17 7" />
-                  </svg>
-                </a>
-              )}
-              {proj.liveUrl && (
-                <a
-                  href={proj.liveUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  class="group/link inline-flex items-center gap-1 text-xs font-medium text-muted-foreground transition-colors hover:text-foreground"
-                >
-                  <span>View Project</span>
-                  <svg class="size-3 transition-transform duration-200 group-hover/link:translate-x-0.5 group-hover/link:-translate-y-0.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                    <path d="M7 7h10v10" /><path d="M7 17 17 7" />
-                  </svg>
-                </a>
-              )}
+              <div class="flex items-center gap-2.5">
+                {proj.githubUrl && (
+                  <a
+                    href={proj.githubUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    class="inline-flex items-center gap-1 text-xs font-medium text-muted-foreground transition-colors hover:text-foreground"
+                  >
+                    <span>GitHub</span>
+                    <svg class="size-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                      <path d="M7 7h10v10" /><path d="M7 17 17 7" />
+                    </svg>
+                  </a>
+                )}
+                {proj.liveUrl && (
+                  <a
+                    href={proj.liveUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    class="group/link inline-flex items-center gap-1 text-xs font-medium text-muted-foreground transition-colors hover:text-foreground"
+                  >
+                    <span>View Project</span>
+                    <svg class="size-3 transition-transform duration-200 group-hover/link:translate-x-0.5 group-hover/link:-translate-y-0.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                      <path d="M7 7h10v10" /><path d="M7 17 17 7" />
+                    </svg>
+                  </a>
+                )}
+              </div>
             </div>
-          </div>
+          )}
         </div>
       </article>
-    ))}
+      );
+    })}
   </div>
 
   <!-- Peek Curtain + Expandable Extra Projects -->

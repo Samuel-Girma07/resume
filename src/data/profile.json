@@ -254,22 +254,6 @@
       "githubUrl": "https://github.com/Samuel-Girma07/Techshop-Ethiopia"
     },
     {
-      "id": "lingoflow",
-      "name": "LingoFlow Translator",
-      "subtitle": "AI-Powered Language Translation App",
-      "year": "2026",
-      "status": "Repo",
-      "featured": false,
-      "interactiveDrawer": null,
-      "tagline": "Clean multilingual translation interface built with Next.js, TypeScript, Tailwind CSS, shadcn/ui, and Azure Translator.",
-      "description": "Responsive translation tool built with Next.js, TypeScript, Tailwind CSS, shadcn/ui, and Microsoft Azure Translator.",
-      "stack": ["Next.js", "TypeScript", "Tailwind CSS", "shadcn/ui"],
-      "previewType": "code-plate",
-      "images": [],
-      "liveUrl": null,
-      "githubUrl": "https://github.com/Samuel-Girma07/lingoflow-translation-tool"
-    },
-    {
       "id": "pdf-parser-service",
       "name": "PDF Parser & ACT GPA",
       "subtitle": "Python Document Microservice & Kotlin Utility",
@@ -284,6 +268,22 @@
       "images": [],
       "liveUrl": null,
       "githubUrl": "https://github.com/Samuel-Girma07/pdf-parser-service"
+    },
+    {
+      "id": "seizure-safety-system",
+      "name": "Seizure Safety System",
+      "subtitle": "Final-Year Project · Offline Seizure Detection & Care",
+      "year": "2026",
+      "status": "Ongoing",
+      "featured": true,
+      "interactiveDrawer": null,
+      "tagline": "Currently building a low-cost wearable armband and offline Amharic app that detects seizures and guides family and bystanders through care — before, during, and after.",
+      "description": "Final-year project in progress: a low-cost, offline-first seizure safety system for Ethiopia pairing a wearable armband prototype (ESP8266/ESP32 + MPU6050, five-gate detection algorithm, GPS + SMS alerts) with an Amharic-first patient and caregiver app. The app covers pre-seizure warnings, Amharic Bystander Mode with voice guidance, recovery support, smart family escalation, doctor action plans, and seizure history reports. A breadboard prototype is working on the bench; next steps are wrist and upper-arm data collection and comparing a TinyML model against the five-gate baseline.",
+      "stack": ["ESP8266 / ESP32", "MPU6050", "TinyML", "Amharic UI", "Offline-First"],
+      "previewType": "seizure-ui",
+      "images": [],
+      "liveUrl": null,
+      "githubUrl": null
     }
   ],
   "skills": [
@@ -293,7 +293,6 @@
     { "name": "Next.js", "icon": "/icons/skills/nextjs.svg", "mono": true, "group": "Frontend" },
     { "name": "Tailwind CSS", "icon": "/icons/skills/tailwindcss.svg", "group": "Frontend" },
     { "name": "Web Components", "icon": "/icons/skills/webcomponents.svg", "group": "Frontend" },
-    { "name": "shadcn/ui", "icon": "/icons/skills/shadcnui.svg", "mono": true, "group": "Frontend" },
     { "name": "Zustand", "icon": "/icons/skills/zustand.svg", "group": "Frontend" },
     { "name": "TanStack Query", "icon": "/icons/skills/tanstack.svg", "group": "Frontend" },
     { "name": "Recharts", "icon": "/icons/skills/recharts.svg", "group": "Frontend" },
@@ -310,12 +309,7 @@
     { "name": "Playwright", "icon": "/icons/skills/playwright.svg", "group": "Testing" },
     { "name": "WCAG 2.2 AA / QA", "icon": "/icons/skills/wcag.svg", "group": "Testing" },
     { "name": "Python", "icon": "/icons/skills/python.svg", "group": "Languages" },
-    { "name": "Java", "icon": "/icons/skills/java.svg", "group": "Languages" },
-    { "name": "C++", "icon": "/icons/skills/cplusplus.svg", "group": "Languages" },
-    { "name": "PHP", "icon": "/icons/skills/php.svg", "group": "Languages" },
-    { "name": "Kotlin", "icon": "/icons/skills/kotlin.svg", "group": "Languages" },
     { "name": "Docker", "icon": "/icons/skills/docker.svg", "group": "Tools" },
-    { "name": "Git", "icon": "/icons/skills/git.svg", "group": "Tools" },
     { "name": "Figma", "icon": "/icons/skills/figma.svg", "group": "Tools" }
   ],
   "education": [

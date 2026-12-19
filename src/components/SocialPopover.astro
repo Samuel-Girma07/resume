@@ -7,7 +7,7 @@ const { owner, experience, education } = profile;
 const { contact } = owner;
 
 const featuredRepos = repos.repos.filter((r) =>
-  ['inclusive-access', 'cv-builder-platform', 'lingoflow-translation-tool'].includes(r.name)
+  ['inclusive-access', 'cv-builder-platform'].includes(r.name)
 );
 // 16 weekly peak buckets across the last ~16 weeks of real GitHub activity
 const recentWeeks = Array.from({ length: 16 }, (_, idx) => {
