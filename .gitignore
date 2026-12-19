@@ -1,32 +1,12 @@
-# OS generated files
-.DS_Store
-.DS_Store?
-._*
-.Spotlight-V100
-.Trashes
-ehthumbs.db
-Thumbs.db
-
-# Editor directories and files
-.vscode/
-.idea/
-*.swp
-*.swo
-*~
-
-# Logs
-*.log
-npm-debug.log*
-yarn-debug.log*
-yarn-error.log*
-
-# Local/generated artifacts
-_archive/
-.playwright-cli/
-*.bak
-*.zip
-*.skill
-
-# Environment Variables
+node_modules/
+dist/
+.astro/
+.vercel/
 .env
-.env.local
+.env.*
+!.env.example
+*.log
+.DS_Store
+Thumbs.db
+test-*.js
+preview-*.html

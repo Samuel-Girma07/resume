@@ -1,94 +1,35 @@
-# Samuel Girma - Portfolio Website
+# Samuel Girma — Portfolio & CV
 
-A modern, responsive portfolio website showcasing my work as a Computer Science student and web developer.
+Personal portfolio and resume built with **Astro**, **TypeScript**, and **Tailwind CSS v4**, featuring dark/light theming, 2D flickering-grid & halftone dot-matrix canvases, interactive engineering drawers (Emebet Academy 4-Way RBAC Diff & HUKM 7-Step RAG Pipeline), live GitHub contribution history, an AI concierge powered by NVIDIA NIM (`nvidia/nemotron-3.5-super-vl-120b-a12b`), and a single-source-of-truth clickable PDF CV.
 
-## 🌟 Features
+## Architecture
 
-- **Single Page Application (SPA)** - Smooth page transitions with animated navigation
-- **Responsive Design** - Optimized for desktop, tablet, and mobile devices
-- **Interactive Elements** - Custom cursor, fluid background animations, and parallax effects
-- **Project Showcases** - Dynamic sliders featuring StudyLens and TechShop Ethiopia
-- **Modern UI/UX** - Glass morphism effects, gradient animations, and smooth transitions
+- **Single Source of Truth:** `src/data/profile.json` powers the website UI, JSON-LD `Person` schema, server-side AI concierge prompt (`api/chat.ts`), and print-ready `/cv` route (`public/cv.pdf`).
+- **Fonts:** Self-hosted SIL OFL variable fonts (`@fontsource-variable/geist` & `@fontsource-variable/geist-mono`).
+- **Hardened AI Edge Proxy:** `api/chat.ts` validates message structure, locks CORS to canonical origins, builds the system prompt strictly server-side, enforces per-IP rate limiting, and stores zero visitor chat logs.
 
-## 🛠️ Technologies Used
+## Commands
 
-- **HTML5** - Semantic markup
-- **CSS3** - Custom properties, animations, and responsive design
-- **JavaScript (Vanilla)** - SPA navigation, WebGL effects, and interactive features
-- **Font Awesome** - Icon library
-- **Google Fonts** - Orbitron, Plus Jakarta Sans, and Syne typefaces
-
-## 📂 Project Structure
-
-```
-├── index.html          # Main single-page portfolio
-├── style.css           # Main stylesheet
-├── script.js           # Navigation, sliders, and interactions
-├── orb_effect.js       # Lazy-loaded profile orb animation
-├── *.webp              # Optimized portfolio images
-├── cv.pdf              # Downloadable resume
-├── favicon*            # Browser icons
-└── vercel.json         # Vercel cache settings
-```
-
-## 🚀 Getting Started
-
-1. Clone the repository:
 ```bash
-git clone https://github.com/Samuel-Girma07/portfolio.git
+npm install
+npm run dev          # Local dev server (http://localhost:4321)
+npm run build        # Production static build -> dist/
+npm run generate:cv  # Regenerate clickable public/cv.pdf from dist/cv.html
 ```
 
-2. Open `index.html` in your browser or use a local server:
-```bash
-# Using Python
-python -m http.server 8000
+## Environment Variables (Vercel)
 
-# Using Node.js
-npx serve
-```
+Set the following in your Vercel Project Settings (never commit secrets):
 
-3. Navigate to `http://localhost:8000`
+- `NVIDIA_API_KEY` — NVIDIA NIM API key used by `api/chat.ts` (`nvidia/nemotron-3.5-super-vl-120b-a12b`).
 
-## 📱 Responsive Design
+## Contact
 
-The website is fully responsive with breakpoints at:
-- Desktop: > 768px
-- Mobile: ≤ 768px
+- **Email:** samuelgirmakebenessa@gmail.com
+- **LinkedIn:** [linkedin.com/in/samuel-girma](https://linkedin.com/in/samuel-girma)
+- **GitHub:** [github.com/Samuel-Girma07](https://github.com/Samuel-Girma07)
+- **Website:** [samuelgirmak.vercel.app](https://samuelgirmak.vercel.app)
 
-Mobile features include:
-- HUD-style navigation
-- Optimized touch interactions
-- Reduced animations for performance
-- Adaptive layouts
+## License
 
-## 🎨 Key Features
-
-### Custom Cursor
-Desktop users experience a custom magnetic cursor with smooth following animations.
-
-### Fluid Background
-WebGL-powered fluid simulation creates an interactive background effect (desktop only).
-
-### Typewriter Effect
-Animated subtitle text in the sidebar with blinking cursor.
-
-### Timeline Animations
-Staggered reveal animations for resume timeline items.
-
-### Project Sliders
-Auto-playing image carousels with manual controls for project showcases.
-
-## 📄 License
-
-This project is open source and available under the [MIT License](LICENSE).
-
-## 📧 Contact
-
-- **Email**: naodtskuyomi@gmail.com
-- **LinkedIn**: [samuel-girma-04a18b398](https://www.linkedin.com/in/samuel-girma-04a18b398)
-- **GitHub**: [Samuel-Girma07](https://github.com/Samuel-Girma07)
-- **Location**: Addis Ababa, Ethiopia
-
----
-
-Made with ❤️ by Samuel Girma
+MIT — see [LICENSE](LICENSE).

@@ -1,14 +1,12 @@
-name: Sync Knowledge Base
+name: Sync GitHub Activity & Curated Repos
 
 on:
-  push:
-    branches: [main, master]
   workflow_dispatch:
   schedule:
-    - cron: '0 0 * * 0'  # Weekly on Sunday
+    - cron: '0 0 1 * *' # Monthly on the 1st
 
 jobs:
-  sync-kb:
+  sync:
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -20,78 +18,85 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: '24'
+          node-version: '22'
 
-      - name: Sync knowledge base from GitHub
+      - name: Sync GitHub contributions & allowlisted repos
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           node << 'EOF'
           const fs = require('fs');
 
-          // Read existing knowledge base
-          let kb;
-          try {
-            kb = JSON.parse(fs.readFileSync('ai-knowledge.json', 'utf8'));
-          } catch {
-            kb = { persona: {}, owner: {}, projects: [], other_repos: [] };
-          }
+          const ALLOWLIST = new Set([
+            'cv-builder-platform',
+            'lingoflow-translation-tool',
+            'pdf-parser-service',
+            'act-gpa-calculator',
+            'Techshop-Ethiopia'
+          ]);
 
-          // Fetch repo list from GitHub API
-          async function fetchRepos() {
-            const res = await fetch('https://api.github.com/users/Samuel-Girma07/repos?per_page=100&sort=updated');
+          async function syncRepos() {
+            const existingRaw = fs.readFileSync('src/data/github-repos.json', 'utf8');
+            const existing = JSON.parse(existingRaw); // Fail hard if malformed
+
+            const res = await fetch('https://api.github.com/users/Samuel-Girma07/repos?per_page=100&sort=updated', {
+              headers: {
+                Authorization: `Bearer ${process.env.GITHUB_TOKEN}`,
+                Accept: 'application/vnd.github+json',
+                'User-Agent': 'samuel-girma-portfolio-sync'
+              }
+            });
             if (!res.ok) throw new Error(`GitHub API error: ${res.status}`);
-            return res.json();
+            const repos = await res.json();
+
+            const curatedExternal = (existing.repos || []).filter((r) => r.owner !== 'Samuel-Girma07');
+            const curatedOwn = repos
+              .filter((r) => !r.fork && !r.archived && ALLOWLIST.has(r.name))
+              .map((r) => ({
+                name: r.name,
+                owner: 'Samuel-Girma07',
+                description: r.description || '',
+                tech: [r.language].filter(Boolean),
+                url: r.html_url
+              }));
+
+            existing.repos = [...curatedExternal, ...curatedOwn];
+            existing.syncedAt = new Date().toISOString();
+            fs.writeFileSync('src/data/github-repos.json', JSON.stringify(existing, null, 2) + '\n');
           }
 
-          async function fetchRepoDetails(fullName) {
-            const res = await fetch(`https://api.github.com/repos/${fullName}`);
-            if (!res.ok) return null;
-            return res.json();
+          async function syncActivity() {
+            const res = await fetch('https://github.com/users/Samuel-Girma07/contributions', {
+              headers: { 'User-Agent': 'samuel-girma-portfolio-sync' }
+            });
+            if (!res.ok) throw new Error(`GitHub contributions error: ${res.status}`);
+            const html = await res.text();
+            const mTot = html.match(/([\d,]+)\s+contributions?\s+in the last year/i);
+            const matches = [...html.matchAll(/data-date="(\d{4}-\d{2}-\d{2})"[^>]*data-level="(\d)"/g)];
+            if (matches.length < 300) throw new Error('Unexpected contribution markup');
+            const days = matches
+              .map((m) => ({ date: m[1], level: Number(m[2]) }))
+              .sort((a, b) => a.date.localeCompare(b.date));
+            const total = mTot ? Number(mTot[1].replace(/,/g, '')) : days.filter((d) => d.level > 0).length;
+            fs.writeFileSync(
+              'src/data/github-activity.json',
+              JSON.stringify({ username: 'Samuel-Girma07', total, days }, null, 2) + '\n'
+            );
           }
 
-          async function main() {
-            try {
-              const repos = await fetchRepos();
-              console.log(`Found ${repos.length} repos`);
-
-              // Update other_repos section
-              const otherRepos = repos
-                .filter(r => !kb.projects?.some(p => p.name.toLowerCase() === r.name.toLowerCase()))
-                .map(r => ({
-                  name: r.name,
-                  description: r.description || '',
-                  tech: [r.language].filter(Boolean),
-                  updated: r.updated_at
-                }));
-
-              kb.other_repos = otherRepos;
-
-              // Update timestamps
-              kb._meta = {
-                last_sync: new Date().toISOString(),
-                repo_count: repos.length
-              };
-
-              fs.writeFileSync('ai-knowledge.json', JSON.stringify(kb, null, 2));
-              console.log('Knowledge base updated');
-
-            } catch (err) {
-              console.error('Sync failed:', err.message);
-              process.exit(1);
-            }
-          }
-
-          main();
+          Promise.all([syncRepos(), syncActivity()]).catch((err) => {
+            console.error(err);
+            process.exit(1);
+          });
           EOF
 
-      - name: Commit changes
+      - name: Commit updates
         run: |
           git config --local user.email "action@github.com"
           git config --local user.name "GitHub Action"
           if [ -n "$(git status --porcelain)" ]; then
-            git add ai-knowledge.json
-            git commit -m "chore: sync knowledge base [skip ci]"
+            git add src/data/github-repos.json src/data/github-activity.json
+            git commit -m "chore: refresh GitHub activity & curated repos [skip ci]"
             git push
           else
             echo "No changes to commit"

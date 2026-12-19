@@ -1,0 +1,48 @@
+---
+---
+<!-- Full-Page Scroll-Driven Zig-Zag Trail (fine jewel dot & hairline bloom, 1:1 scroll locked) -->
+<svg
+  id="scroll-zigzag-svg"
+  aria-hidden="true"
+  class="no-print pointer-events-none absolute inset-x-0 top-0 z-[1] overflow-visible"
+  width="100%"
+  height="100%"
+>
+  <defs>
+    <!-- Compact blur kernels with filterUnits="userSpaceOnUse" so glow never clips & runs fast -->
+    <filter id="zz-glow-wide" filterUnits="userSpaceOnUse" x="0" y="0" width="1440" height="4000">
+      <feGaussianBlur stdDeviation="4.5" result="blurWide" />
+    </filter>
+    <filter id="zz-glow-mid" filterUnits="userSpaceOnUse" x="0" y="0" width="1440" height="4000">
+      <feGaussianBlur stdDeviation="1.6" result="blurMid" />
+    </filter>
+    <filter id="zz-dot-glow" filterUnits="userSpaceOnUse" x="0" y="0" width="1440" height="4000">
+      <feGaussianBlur stdDeviation="3.2" result="dotBlur" />
+      <feMerge>
+        <feMergeNode in="dotBlur" />
+        <feMergeNode in="SourceGraphic" />
+      </feMerge>
+    </filter>
+  </defs>
+
+  <!-- 4-Layer Fine Luminous Trail (disabled SVG blur on mobile/low-core for silky 60fps everywhere) -->
+  <g id="zz-trail-group" fill="none" stroke-linecap="round" stroke-linejoin="round">
+    <path id="zz-path-outer" class="zz-stroke-outer" filter="url(#zz-glow-wide)" />
+    <path id="zz-path-mid" class="zz-stroke-mid" filter="url(#zz-glow-mid)" />
+    <path id="zz-path-main" class="zz-stroke-main" />
+    <path id="zz-path-core" class="zz-stroke-core" />
+  </g>
+
+  <!-- Compact arrival ripple ring fired when the dot lands on the Topography footer horizon -->
+  <g id="zz-dock-ripple-group" opacity="0">
+    <circle id="zz-dock-ripple-1" class="zz-ripple-ring" cx="0" cy="0" r="3" fill="none" />
+    <circle id="zz-dock-ripple-2" class="zz-ripple-ring" cx="0" cy="0" r="3" fill="none" />
+  </g>
+
+  <!-- Tiny Leading Pure White Dot (starts seated on the Hero portrait rim socket at scroll=0) -->
+  <g id="zz-dot-group">
+    <circle class="zz-dot-halo-outer" cx="0" cy="0" r="9.5" />
+    <circle class="zz-dot-halo-mid" cx="0" cy="0" r="5.2" filter="url(#zz-dot-glow)" />
+    <circle class="zz-dot-core" cx="0" cy="0" r="2.4" />
+  </g>
+</svg>

@@ -1,0 +1,47 @@
+---
+const sections = [
+  { id: 'hero', label: 'Home' },
+  { id: 'work', label: 'Experience' },
+  { id: 'projects', label: 'Projects' },
+  { id: 'achievements', label: 'Hackathons' },
+  { id: 'github-activity', label: 'Activity' },
+  { id: 'skills', label: 'Skills' },
+  { id: 'education', label: 'Education' },
+  { id: 'contact', label: 'Contact' }
+];
+---
+
+<!-- Subtle top hairline scroll progress on mobile/tablet (where right rail is hidden) -->
+<div class="no-print scroll-progress-top fixed inset-x-0 top-0 z-40 h-[2px] xl:hidden pointer-events-none" aria-hidden="true">
+  <div class="scroll-progress-top-fill size-full bg-foreground/30" />
+</div>
+
+<nav
+  aria-label="Section index"
+  class="no-print hidden xl:flex fixed left-[calc(50%+21rem+5.5rem)] top-1/2 -translate-y-1/2 z-20 items-stretch gap-3.5"
+>
+  <!-- Pure CSS scroll-driven vernier progress rail (compositor thread, zero JS listeners) -->
+  <div class="scroll-progress-rail relative my-1 w-px shrink-0 overflow-hidden rounded-full bg-border" aria-hidden="true">
+    <div class="scroll-progress-rail-fill absolute inset-0 w-full bg-foreground/75" />
+  </div>
+
+  <div class="flex flex-col gap-3">
+    {sections.map((s, idx) => (
+      <a
+        href={`#${s.id}`}
+        data-rail-link={s.id}
+        data-active={idx === 0 ? 'true' : 'false'}
+        class="group flex items-center gap-2.5 text-[14px] leading-snug text-muted-foreground transition-colors hover:text-foreground data-[active=true]:text-foreground"
+      >
+        <span
+          aria-hidden="true"
+          class="rail-dash block h-px shrink-0 bg-foreground opacity-40 group-hover:opacity-70 group-data-[active=true]:opacity-100"
+        />
+        <span class="font-mono text-[10px] tracking-[0.08em] text-muted-foreground/70 group-data-[active=true]:text-amber-400/90 tabular-nums">
+          {String(idx + 1).padStart(2, '0')}
+        </span>
+        <span>{s.label}</span>
+      </a>
+    ))}
+  </div>
+</nav>

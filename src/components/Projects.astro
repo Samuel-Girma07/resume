@@ -1,0 +1,499 @@
+---
+import profile from '../data/profile.json';
+
+const primaryProjects = profile.projects.filter((p) => p.featured);
+const extraProjects = profile.projects.filter((p) => !p.featured);
+const extraVisualProjects = extraProjects.filter((p) => p.previewType !== 'code-plate');
+const extraRepoProjects = extraProjects.filter((p) => p.previewType === 'code-plate');
+---
+
+<section id="projects" class="flex flex-col gap-3">
+  <h2 class="blur-fade text-xl font-semibold tracking-[-0.015em] text-foreground" style="--delay: 200ms;">
+    Projects
+  </h2>
+
+  <!-- Primary 4 Dynamic Cards (2-col grid + halftone hover reveal + frame recess) -->
+  <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+    {primaryProjects.map((proj, idx) => (
+      <article
+        data-dynamic-card
+        data-project-id={proj.id}
+        class="dynamic-card group/card blur-fade flex flex-col overflow-hidden rounded-[12px] border border-border bg-card transition-colors hover:border-foreground/25"
+        style={`--delay: ${220 + idx * 35}ms;`}
+      >
+        {/* Top Media / HalftoneField Hover-Reveal Header (inset so bloom rims frame) */}
+        <div
+          data-slide-zone={proj.images.length > 1 ? 'true' : undefined}
+          data-open-drawer={proj.interactiveDrawer || undefined}
+          role={proj.interactiveDrawer ? 'button' : undefined}
+          tabindex={proj.interactiveDrawer ? 0 : undefined}
+          aria-label={proj.interactiveDrawer ? `Explore ${proj.name}` : undefined}
+          class={`relative aspect-[16/8.2] w-full overflow-hidden border-b border-border bg-[#0e0c0b] ${proj.interactiveDrawer ? 'cursor-pointer' : ''}`}
+        >
+          <canvas
+            data-halftone="project"
+            data-trigger-selector="[data-dynamic-card]"
+            aria-hidden="true"
+            class="absolute inset-0 size-full pointer-events-none"
+          />
+
+          <div class="project-frame relative z-10 flex size-full items-end justify-center px-4 pt-3">
+            {proj.previewType === 'screenshots' && proj.images[0] && (
+              <div class="size-full overflow-hidden rounded-t-lg border border-b-0 border-white/15 bg-black">
+                <img
+                  data-slide-img
+                  src={proj.images[0]}
+                  alt={`${proj.name} interface preview`}
+                  width="640"
+                  height="360"
+                  loading="lazy"
+                  decoding="async"
+                  class="size-full object-cover object-top transition-opacity duration-200"
+                />
+              </div>
+            )}
+
+            {proj.previewType === 'emebet-ui' && (
+              <div class="size-full overflow-hidden rounded-t-lg border border-b-0 border-white/15 bg-[#090b0d] text-[#fafafa] flex flex-col">
+                {/* App Top Bar */}
+                <div class="flex items-center justify-between gap-1.5 border-b border-white/10 bg-[#0f1216] px-2 py-1">
+                  <div class="flex items-center gap-1.5 min-w-0">
+                    <span class="inline-flex size-3.5 shrink-0 items-center justify-center rounded-[3px] bg-white p-[1.5px]">
+                      <img src="/logos/vintage-icon.png" alt="" width="11" height="11" loading="lazy" decoding="async" class="size-full object-contain" />
+                    </span>
+                    <span class="truncate font-mono text-[9px] font-semibold tracking-tight text-white/95">Emebet Academy</span>
+                  </div>
+                  <div
+                    data-hover-cycle
+                    data-cycle-statuses="DEL perms:u_104:v4|GET role:instructor|GET role:student"
+                    class="flex items-center gap-0.5 font-mono text-[7.5px]"
+                  >
+                    <span data-cycle-item data-active="true" class="rounded px-1 py-0.5 bg-white/5 text-white/55 data-[active=true]:bg-amber-500/20 data-[active=true]:text-amber-300 transition-colors">Admin</span>
+                    <span data-cycle-item data-active="false" class="rounded px-1 py-0.5 bg-white/5 text-white/55 data-[active=true]:bg-emerald-500/20 data-[active=true]:text-emerald-300 transition-colors">Inst.</span>
+                    <span data-cycle-item data-active="false" class="rounded px-1 py-0.5 bg-white/5 text-white/55 data-[active=true]:bg-white/15 data-[active=true]:text-white transition-colors">Student</span>
+                  </div>
+                </div>
+
+                {/* Body: Mini Sidebar + 2-Col Analytics & HLS Video + Bottom RBAC Strip */}
+                <div class="flex flex-1 min-h-0">
+                  {/* Mini Left Nav */}
+                  <div class="w-[44px] shrink-0 border-r border-white/10 bg-[#0c0e11] p-1.5 flex flex-col justify-between font-mono text-[7px] text-white/50">
+                    <div class="space-y-1">
+                      <div class="rounded bg-white/10 px-1 py-0.5 text-white/95">Dash</div>
+                      <div class="px-1">Courses</div>
+                      <div class="px-1">Media</div>
+                      <div class="px-1 text-amber-400/90">RBAC</div>
+                    </div>
+                    <div class="flex items-center gap-1 px-0.5 text-[6.5px] text-emerald-400">
+                      <span class="size-1.5 rounded-full bg-emerald-400" />
+                      <span>Live</span>
+                    </div>
+                  </div>
+
+                  {/* Main Workspace */}
+                  <div class="flex-1 min-w-0 p-1.5 flex flex-col justify-between gap-1">
+                    <div class="grid grid-cols-2 gap-1.5 flex-1">
+                      {/* Recharts-style Analytics Mini-Card */}
+                      <div class="rounded border border-white/10 bg-white/[0.03] p-1.5 flex flex-col justify-between">
+                        <div class="flex items-center justify-between font-mono text-[7px]">
+                          <span class="text-white/55">ANALYTICS</span>
+                          <span class="text-white/75">5 Roles</span>
+                        </div>
+                        <svg viewBox="0 0 84 26" class="w-full h-[26px]" aria-hidden="true">
+                          <rect class="emebet-bar" x="2" y="14" width="8" height="12" rx="1.5" fill="rgba(255,255,255,0.22)" />
+                          <rect class="emebet-bar" x="14" y="10" width="8" height="16" rx="1.5" fill="rgba(255,255,255,0.28)" />
+                          <rect class="emebet-bar" x="26" y="13" width="8" height="13" rx="1.5" fill="rgba(255,255,255,0.24)" />
+                          <rect class="emebet-bar" x="38" y="6" width="8" height="20" rx="1.5" fill="rgba(245,158,11,0.75)" />
+                          <rect class="emebet-bar" x="50" y="9" width="8" height="17" rx="1.5" fill="rgba(255,255,255,0.34)" />
+                          <rect class="emebet-bar" x="62" y="4" width="8" height="22" rx="1.5" fill="rgba(255,255,255,0.52)" />
+                          <rect class="emebet-bar" x="74" y="7" width="8" height="19" rx="1.5" fill="rgba(255,255,255,0.4)" />
+                        </svg>
+                      </div>
+
+                      {/* Protected AES-128 HLS Media Player Mini-Card */}
+                      <div class="rounded border border-white/10 bg-[#050608] p-1.5 flex flex-col justify-between">
+                        <div class="flex items-center justify-between font-mono text-[7px]">
+                          <span class="text-amber-400">AES-128</span>
+                          <span class="rounded bg-white/10 px-1 text-white/75">TOK</span>
+                        </div>
+                        <div class="flex items-center justify-center py-0.5">
+                          <span class="inline-flex size-4 items-center justify-center rounded-full bg-white/15 text-white">
+                            <svg class="size-2.5 ml-0.5" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5v14l11-7z" /></svg>
+                          </span>
+                        </div>
+                        <div class="h-1 w-full rounded-full bg-white/15 overflow-hidden">
+                          <div class="emebet-seek h-full w-full rounded-full bg-amber-400" />
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* Bottom Live RBAC Policy Strip */}
+                    <div class="flex items-center justify-between gap-1 rounded border border-white/10 bg-white/[0.04] px-1.5 py-0.5 font-mono text-[7.5px]">
+                      <span class="truncate text-white/75">RBAC: <span class="text-emerald-400">ALLOW</span> · <span class="text-white/55">DENY</span></span>
+                      <span data-cycle-status class="shrink-0 text-amber-400">DEL perms:u_104:v4</span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {proj.previewType === 'intake-ui' && (
+              <div class="size-full overflow-hidden rounded-t-lg border border-b-0 border-white/15 bg-[#090b0d] text-[#fafafa] flex flex-col">
+                <div class="flex items-center justify-between gap-1.5 border-b border-white/10 bg-[#0f1216] px-2 py-1">
+                  <span class="truncate font-mono text-[9px] font-semibold tracking-tight text-white/95">Hiring Intake</span>
+                  <span class="font-mono text-[7.5px] text-amber-400">5-Stage Queue</span>
+                </div>
+
+                <div class="flex-1 p-2 flex flex-col justify-between gap-1.5">
+                  <div class="grid grid-cols-5 gap-1 items-center">
+                    {['Ingest', 'OCR', 'Embed', 'Score', 'Rank'].map((st, si) => (
+                      <div class="flex flex-col items-center gap-0.5 rounded border border-white/10 bg-white/[0.03] px-0.5 py-1.5">
+                        <span
+                          class={`intake-pulse size-1.5 rounded-full ${si === 4 ? 'bg-amber-400 opacity-90' : 'bg-white/45 opacity-75'}`}
+                        />
+                        <span class="font-mono text-[6.5px] text-white/75">{st}</span>
+                      </div>
+                    ))}
+                  </div>
+
+                  <div class="grid grid-cols-3 gap-1 font-mono text-[7px]">
+                    <div class="rounded border border-white/10 bg-white/[0.03] px-1.5 py-1">
+                      <div class="text-white/45">APIs</div>
+                      <div class="font-semibold text-white/95">44 Ops</div>
+                    </div>
+                    <div class="rounded border border-white/10 bg-white/[0.03] px-1.5 py-1">
+                      <div class="text-white/45">FORMULA</div>
+                      <div class="font-semibold text-amber-300">75 / 25</div>
+                    </div>
+                    <div class="rounded border border-white/10 bg-white/[0.03] px-1.5 py-1">
+                      <div class="text-white/45">SPECS</div>
+                      <div class="font-semibold text-emerald-400">119 Files</div>
+                    </div>
+                  </div>
+
+                  <div class="flex items-center justify-between rounded border border-white/10 bg-white/[0.04] px-1.5 py-0.5 font-mono text-[7px] text-white/70">
+                    <span>Email + Marketplace</span>
+                    <span class="text-amber-300">pgvector · 384d</span>
+                  </div>
+                </div>
+              </div>
+            )}
+          </div>
+
+          {/* Anchored Outside .project-frame: Touch-Friendly Multi-Screenshot Scrub Segments */}
+          {proj.images.length > 1 && (
+            <div
+              class="absolute inset-x-4 bottom-0 z-20 flex gap-1.5"
+              role="group"
+              aria-label={`${proj.name} preview slides`}
+            >
+              {proj.images.map((src, sIdx) => (
+                <button
+                  type="button"
+                  data-slide-seg
+                  data-slide-src={src}
+                  data-active={sIdx === 0 ? 'true' : 'false'}
+                  aria-pressed={sIdx === 0 ? 'true' : 'false'}
+                  aria-label={`View ${proj.name} screenshot ${sIdx + 1}`}
+                  class="group/seg flex-1 cursor-pointer py-3 -my-1.5 flex items-center"
+                >
+                  <span class="block h-[3px] w-full rounded-full bg-white/30 transition-colors group-hover/seg:bg-white/70 group-data-[active=true]/seg:bg-amber-400" />
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+
+        {/* Card Body */}
+        <div class="relative z-10 flex flex-1 flex-col gap-2.5 p-3.5">
+          <div class="flex items-center justify-between gap-2">
+            <h3 class="truncate text-sm font-semibold text-foreground" title={proj.name}>
+              {'cardTitle' in proj && proj.cardTitle ? proj.cardTitle : proj.name}
+            </h3>
+
+            {proj.status === 'Live' && (
+              <span class="inline-flex shrink-0 items-center gap-1 rounded-full bg-secondary px-2 py-0.5 text-[11px] font-medium leading-none text-foreground">
+                <span class="size-1.5 rounded-full bg-emerald-500" aria-hidden="true" />
+                Live
+              </span>
+            )}
+            {proj.status === 'NDA' && (
+              <span
+                class="inline-flex shrink-0 items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-medium leading-none"
+                style="background-color: var(--ongoing-bg); color: var(--ongoing-fg);"
+              >
+                <span class="size-1.5 rounded-full" style="background-color: var(--ongoing-dot);" aria-hidden="true" />
+                NDA · Production
+              </span>
+            )}
+          </div>
+
+          <p class="line-clamp-2 text-xs leading-relaxed text-muted-foreground">
+            {proj.tagline}
+          </p>
+
+          {/* Clean Single Mono Stack Line */}
+          <p class="font-mono text-[11px] text-muted-foreground truncate">
+            {proj.stack.slice(0, 3).join(' · ')}{proj.stack.length > 3 ? ` +${proj.stack.length - 3}` : ''}
+          </p>
+
+          <div class="mt-auto flex items-center justify-between gap-2 pt-1.5">
+            <div class="flex items-center gap-2">
+              {proj.interactiveDrawer && (
+                <button
+                  type="button"
+                  data-open-drawer={proj.interactiveDrawer}
+                  class="btn-specular inline-flex cursor-pointer items-center gap-1 rounded-[8px] border border-border bg-secondary/70 px-2.5 py-1 text-xs font-medium text-foreground transition-colors hover:bg-accent"
+                >
+                  <span>
+                    {proj.interactiveDrawer === 'emebet'
+                      ? 'Try Demo'
+                      : 'How It Works'}
+                  </span>
+                  <svg class="size-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M5 12h14" /><path d="m12 5 7 7-7 7" />
+                  </svg>
+                </button>
+              )}
+            </div>
+
+            <div class="flex items-center gap-2.5">
+              {proj.githubUrl && (
+                <a
+                  href={proj.githubUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  class="inline-flex items-center gap-1 text-xs font-medium text-muted-foreground transition-colors hover:text-foreground"
+                >
+                  <span>GitHub</span>
+                  <svg class="size-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M7 7h10v10" /><path d="M7 17 17 7" />
+                  </svg>
+                </a>
+              )}
+              {proj.liveUrl && (
+                <a
+                  href={proj.liveUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  class="group/link inline-flex items-center gap-1 text-xs font-medium text-muted-foreground transition-colors hover:text-foreground"
+                >
+                  <span>View Project</span>
+                  <svg class="size-3 transition-transform duration-200 group-hover/link:translate-x-0.5 group-hover/link:-translate-y-0.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M7 7h10v10" /><path d="M7 17 17 7" />
+                  </svg>
+                </a>
+              )}
+            </div>
+          </div>
+        </div>
+      </article>
+    ))}
+  </div>
+
+  <!-- Peek Curtain + Expandable Extra Projects -->
+  {extraProjects.length > 0 && (
+    <div id="projects-extra-wrap" class="relative mt-0.5" data-expanded="false">
+      <div
+        id="projects-extra-grid"
+        class="flex flex-col gap-3 max-h-[120px] overflow-hidden transition-[max-height] duration-500 ease-[cubic-bezier(0.22,1,0.36,1)]"
+      >
+        {extraVisualProjects.length > 0 && (
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            {extraVisualProjects.map((proj, idx) => {
+              const isTrailingOdd =
+                extraVisualProjects.length % 2 === 1 && idx === extraVisualProjects.length - 1;
+              return (
+                <article
+                  data-dynamic-card
+                  data-project-id={proj.id}
+                  data-project-extra="true"
+                  class={`dynamic-card group/card flex flex-col overflow-hidden rounded-[12px] border border-border bg-card transition-colors hover:border-foreground/25 ${isTrailingOdd ? 'sm:col-span-2 sm:flex-row' : ''}`}
+                >
+                  <div class={`relative overflow-hidden border-border bg-[#0e0c0b] ${isTrailingOdd ? 'aspect-[16/8.2] w-full border-b sm:w-[48%] sm:shrink-0 sm:aspect-auto sm:min-h-[172px] sm:border-b-0 sm:border-r' : 'aspect-[16/8.2] w-full border-b'}`}>
+                    <canvas
+                      data-halftone="project"
+                      data-trigger-selector="[data-dynamic-card]"
+                      aria-hidden="true"
+                      class="absolute inset-0 size-full pointer-events-none"
+                    />
+                    <div class="project-frame relative z-10 flex size-full items-end justify-center px-4 pt-3">
+                      {proj.previewType === 'screenshots' && proj.images[0] && (
+                        <div class="size-full overflow-hidden rounded-t-lg border border-b-0 border-white/15 bg-black">
+                          <img
+                            src={proj.images[0]}
+                            alt={`${proj.name} interface preview`}
+                            width="640"
+                            height="360"
+                            loading="lazy"
+                            decoding="async"
+                            class="size-full object-cover object-top"
+                          />
+                        </div>
+                      )}
+
+                      {proj.previewType === 'inclusive-widget' && (
+                        <div class="size-full overflow-hidden rounded-t-lg border border-b-0 border-white/15 bg-[#090b0d] p-2.5 text-[#fafafa] flex flex-col justify-between">
+                          <div class="flex items-center justify-between">
+                            <span class="inline-flex items-center gap-1.5">
+                              <span class="inline-flex size-4 items-center justify-center rounded bg-white p-0.5">
+                                <img src="/logos/alx-icon.png" alt="" width="12" height="12" loading="lazy" decoding="async" class="size-full object-contain" />
+                              </span>
+                              <span class="font-mono text-[9.5px] font-semibold text-amber-400">Inclusive Access</span>
+                            </span>
+                            <span class="rounded bg-emerald-500/15 px-1.5 py-0.5 font-mono text-[8.5px] text-emerald-400">WCAG 2.2 AA</span>
+                          </div>
+                          <div data-hover-cycle class="flex flex-wrap gap-1">
+                            {['English', 'አማርኛ', 'Oromoo', 'ትግርኛ', 'Soomaali', 'Sidaamu'].map((lang, li) => (
+                              <span
+                                data-cycle-item
+                                data-active={li === 0 ? 'true' : 'false'}
+                                class="rounded border border-white/10 bg-white/5 px-1.5 py-0.5 text-[9px] text-white/70 transition-colors data-[active=true]:border-amber-400/60 data-[active=true]:bg-amber-400/15 data-[active=true]:text-amber-300"
+                              >
+                                {lang}
+                              </span>
+                            ))}
+                          </div>
+                          <div class="font-mono text-[9px] text-white/65">Shadow DOM · Voice I/O · 150+ Tests</div>
+                        </div>
+                      )}
+                    </div>
+                  </div>
+
+                  <div class="relative z-10 flex flex-1 flex-col gap-2.5 p-3.5">
+                    <div class="flex items-center justify-between gap-2">
+                      <h3 class="truncate text-sm font-semibold text-foreground">{proj.name}</h3>
+                      {proj.status === 'Live' && (
+                        <span class="inline-flex shrink-0 items-center gap-1 rounded-full bg-secondary px-2 py-0.5 text-[11px] font-medium leading-none text-foreground">
+                          <span class="size-1.5 rounded-full bg-emerald-500" aria-hidden="true" />
+                          Live
+                        </span>
+                      )}
+                      {proj.status === 'Repo' && (
+                        <span class="inline-flex shrink-0 items-center rounded-full bg-secondary px-2 py-0.5 text-[11px] font-medium leading-none text-muted-foreground">
+                          Open Source
+                        </span>
+                      )}
+                    </div>
+
+                    <p class="line-clamp-2 text-xs leading-relaxed text-muted-foreground">{proj.tagline}</p>
+
+                    <p class="font-mono text-[11px] text-muted-foreground truncate">
+                      {proj.stack.slice(0, 3).join(' · ')}{proj.stack.length > 3 ? ` +${proj.stack.length - 3}` : ''}
+                    </p>
+
+                    <div class="mt-auto flex items-center justify-end gap-2.5 pt-1.5">
+                      {proj.githubUrl && (
+                        <a
+                          href={proj.githubUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          class="inline-flex items-center gap-1 text-xs font-medium text-muted-foreground transition-colors hover:text-foreground"
+                        >
+                          <span>{proj.liveUrl ? 'GitHub' : 'View Repo'}</span>
+                          <svg class="size-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <path d="M7 7h10v10" /><path d="M7 17 17 7" />
+                          </svg>
+                        </a>
+                      )}
+                      {proj.liveUrl && (
+                        <a
+                          href={proj.liveUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          class="group/link inline-flex items-center gap-1 text-xs font-medium text-muted-foreground transition-colors hover:text-foreground"
+                        >
+                          <span>View Project</span>
+                          <svg class="size-3 transition-transform duration-200 group-hover/link:translate-x-0.5 group-hover/link:-translate-y-0.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <path d="M7 7h10v10" /><path d="M7 17 17 7" />
+                          </svg>
+                        </a>
+                      )}
+                    </div>
+                  </div>
+                </article>
+              );
+            })}
+          </div>
+        )}
+
+        {extraRepoProjects.length > 0 && (
+          <div class="flex flex-col overflow-hidden rounded-[12px] border border-border bg-card divide-y divide-border">
+            {extraRepoProjects.map((proj) => (
+              <article
+                data-project-id={proj.id}
+                data-project-extra="true"
+                class="group/repo flex flex-col gap-2 px-3.5 py-3 transition-colors hover:bg-accent/40 sm:flex-row sm:items-center sm:justify-between sm:gap-4"
+              >
+                <div class="min-w-0 flex-1 space-y-1">
+                  <div class="flex flex-wrap items-center gap-2">
+                    <h3 class="truncate text-sm font-semibold text-foreground">{proj.name}</h3>
+                    <span class="font-mono text-[10px] text-muted-foreground tabular-nums">{proj.year}</span>
+                  </div>
+                  <p class="truncate text-xs text-muted-foreground" title={proj.tagline}>{proj.tagline}</p>
+                  <p class="font-mono text-[11px] text-muted-foreground/80 truncate">{proj.stack.join(' · ')}</p>
+                </div>
+
+                <div class="flex shrink-0 items-center gap-3 self-start sm:self-center">
+                  {proj.githubUrl && (
+                    <a
+                      href={proj.githubUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      class="group/link inline-flex items-center gap-1 whitespace-nowrap text-xs font-medium text-muted-foreground transition-colors hover:text-foreground"
+                    >
+                      <span>View Repo</span>
+                      <svg class="size-3 transition-transform duration-200 group-hover/link:translate-x-0.5 group-hover/link:-translate-y-0.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <path d="M7 7h10v10" /><path d="M7 17 17 7" />
+                      </svg>
+                    </a>
+                  )}
+                </div>
+              </article>
+            ))}
+          </div>
+        )}
+      </div>
+
+      {/* Bottom Fade Veil + Halftone Show More Pill */}
+      <div
+        id="projects-fade-veil"
+        class="pointer-events-none absolute inset-x-0 bottom-0 h-20 bg-gradient-to-t from-background via-background/85 to-transparent transition-opacity duration-300"
+      />
+
+      <div id="projects-toggle-row" class="relative z-10 -mt-12 flex justify-center pt-2">
+        <button
+          type="button"
+          id="projects-show-more"
+          aria-expanded="false"
+          aria-controls="projects-extra-grid"
+          class="btn-specular group/peek relative inline-flex h-10 cursor-pointer items-center justify-center gap-2 overflow-hidden rounded-full border border-border bg-background px-10 text-sm font-medium text-foreground transition-colors hover:border-foreground/25"
+        >
+          <canvas
+            data-halftone="project"
+            data-always-active="true"
+            data-quiet="true"
+            aria-hidden="true"
+            class="absolute inset-0 size-full pointer-events-none"
+          />
+          <span class="relative z-10" id="projects-show-more-label">
+            Show {extraProjects.length} more projects
+          </span>
+          <svg
+            id="projects-show-more-icon"
+            class="relative z-10 size-4 animate-nudge group-hover/peek:animate-none transition-transform duration-300"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            aria-hidden="true"
+          >
+            <path d="m6 9 6 6 6-6" />
+          </svg>
+        </button>
+      </div>
+    </div>
+  )}
+</section>

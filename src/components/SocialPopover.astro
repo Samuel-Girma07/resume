@@ -1,0 +1,253 @@
+---
+import profile from '../data/profile.json';
+import gh from '../data/github-activity.json';
+import repos from '../data/github-repos.json';
+
+const { owner, experience, education } = profile;
+const { contact } = owner;
+
+const featuredRepos = repos.repos.filter((r) =>
+  ['inclusive-access', 'cv-builder-platform', 'lingoflow-translation-tool'].includes(r.name)
+);
+// 16 weekly peak buckets across the last ~16 weeks of real GitHub activity
+const recentWeeks = Array.from({ length: 16 }, (_, idx) => {
+  const start = Math.max(0, gh.days.length - (16 - idx) * 7);
+  const slice = gh.days.slice(start, start + 7);
+  return slice.reduce((max, d) => Math.max(max, d.level), 0);
+});
+const vintage = experience[0];
+const act = education[0];
+---
+
+<!-- Top-Level Shared Morphing Hover Popover (matches dvinci.tech GitHub / LinkedIn / Email cards) -->
+<div
+  id="social-popover"
+  role="dialog"
+  aria-label="Profile quick preview"
+  data-open="false"
+  class="no-print social-popover"
+>
+  <div class="relative max-h-[calc(100dvh-24px)] overflow-y-auto rounded-[16px] border border-border bg-popover text-popover-foreground shadow-2xl">
+  <!-- Mobile close button (visible only on coarse/touch viewports) -->
+  <button
+    type="button"
+    id="social-popover-close"
+    aria-label="Close preview"
+    class="hidden touch-close absolute right-2.5 top-2.5 z-20 size-7 cursor-pointer items-center justify-center rounded-full border border-border bg-background/80 text-muted-foreground hover:text-foreground"
+  >
+    <svg class="size-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <path d="M18 6 6 18" /><path d="m6 6 12 12" />
+    </svg>
+  </button>
+
+  <!-- PANEL 0: GITHUB -->
+  <div data-popover-panel="github" hidden>
+    <div class="relative h-14 bg-secondary/70 border-b border-border overflow-hidden">
+      <div
+        class="absolute inset-0 opacity-15"
+        style="background-image: radial-gradient(currentColor 1px, transparent 1px); background-size: 8px 8px;"
+        aria-hidden="true"
+      />
+    </div>
+    <div class="px-4 pb-4">
+      <div class="-mt-7 mb-2.5 size-14 overflow-hidden rounded-full ring-4 ring-popover bg-muted">
+        <img
+          src={owner.portrait}
+          alt={owner.name}
+          width="56"
+          height="56"
+          class="size-full object-cover object-[50%_18%] saturate-[0.94] contrast-[1.03] brightness-[0.99]"
+        />
+      </div>
+
+      <div class="font-semibold text-[15px] leading-tight text-foreground">{owner.name}</div>
+      <div class="mt-0.5 font-mono text-xs text-muted-foreground">@{contact.githubUsername}</div>
+
+      <!-- Mini 30-day activity sparkline -->
+      <div class="mt-2.5 flex items-center justify-between gap-2 rounded-lg border border-border bg-secondary/35 px-2.5 py-2">
+        <span class="text-xs text-muted-foreground tabular-nums">
+          <strong class="font-semibold text-foreground">{gh.total.toLocaleString()}</strong> contributions / yr
+        </span>
+        <div class="flex items-end gap-[2px] h-4" aria-hidden="true">
+          {recentWeeks.map((lvl) => (
+            <span
+              class="w-[3px] rounded-[1px]"
+              style={`height: ${Math.max(25, (lvl + 1) * 20)}%; background-color: var(--gh-${lvl});`}
+            />
+          ))}
+        </div>
+      </div>
+
+      <div class="my-3 border-t border-border" />
+
+      <p class="mb-2 text-[11px] font-medium text-muted-foreground">Pinned repositories</p>
+      <div class="space-y-1.5">
+        {featuredRepos.map((repo) => (
+          <a
+            href={repo.url}
+            target="_blank"
+            rel="noopener noreferrer"
+            class="flex items-center justify-between gap-2 rounded-lg px-2 py-1.5 text-xs transition-colors hover:bg-accent"
+          >
+            <div class="min-w-0">
+              <div class="truncate font-medium text-foreground">{repo.name}</div>
+              <div class="truncate text-[11px] text-muted-foreground">{repo.tech.slice(0, 3).join(' · ')}</div>
+            </div>
+            <svg class="size-3 shrink-0 text-muted-foreground" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M7 7h10v10" /><path d="M7 17 17 7" />
+            </svg>
+          </a>
+        ))}
+      </div>
+
+      <a
+        href={contact.github}
+        target="_blank"
+        rel="noopener noreferrer"
+        class="btn-specular mt-3 flex h-9 w-full items-center justify-center rounded-lg border border-border bg-background text-xs font-medium text-foreground transition-colors hover:bg-accent"
+      >
+        View on GitHub
+      </a>
+    </div>
+  </div>
+
+  <!-- PANEL 1: LINKEDIN (matches uploaded dvinci.tech screenshot) -->
+  <div data-popover-panel="linkedin" hidden>
+    <div class="relative h-14 bg-secondary/70 border-b border-border overflow-hidden">
+      <div
+        class="absolute inset-0 opacity-15"
+        style="background-image: radial-gradient(currentColor 1px, transparent 1px); background-size: 8px 8px;"
+        aria-hidden="true"
+      />
+    </div>
+    <div class="px-4 pb-4">
+      <div class="-mt-7 mb-2.5 size-14 overflow-hidden rounded-full ring-4 ring-popover bg-muted">
+        <img
+          src={owner.portrait}
+          alt={owner.name}
+          width="56"
+          height="56"
+          class="size-full object-cover object-[50%_18%] saturate-[0.94] contrast-[1.03] brightness-[0.99]"
+        />
+      </div>
+
+      <div class="font-semibold text-[15px] leading-tight text-foreground">{owner.name}</div>
+      <div class="mt-0.5 text-xs text-muted-foreground">in/samuel-girma</div>
+      <p class="mt-2 text-xs leading-snug text-foreground/90">
+        {vintage.role} at {vintage.company}
+      </p>
+      <div class="mt-1 text-xs text-muted-foreground">{owner.location}</div>
+
+      <div class="my-3 border-t border-border" />
+
+      <div class="space-y-2.5">
+        <div class="flex items-center gap-2.5">
+          <span class="flex size-8 shrink-0 items-center justify-center rounded-md border border-border bg-white p-1">
+            <img src={vintage.logo} alt={vintage.company} width="24" height="24" class="size-full object-contain" />
+          </span>
+          <div class="min-w-0">
+            <div class="truncate text-xs font-medium text-foreground">{vintage.company}</div>
+            <div class="text-[11px] tabular-nums text-muted-foreground">{vintage.period}</div>
+          </div>
+        </div>
+
+        <div class="flex items-center gap-2.5">
+          <span class="flex size-8 shrink-0 items-center justify-center rounded-md border border-border bg-white p-0.5">
+            <img src={act.logo} alt={act.institution} width="26" height="26" class="size-full object-contain" />
+          </span>
+          <div class="min-w-0">
+            <div class="truncate text-xs font-medium text-foreground">{act.institution}</div>
+            <div class="text-[11px] tabular-nums text-muted-foreground">{act.period}</div>
+          </div>
+        </div>
+      </div>
+
+      <a
+        href={contact.linkedin}
+        target="_blank"
+        rel="noopener noreferrer"
+        class="btn-specular mt-3.5 flex h-9 w-full items-center justify-center rounded-lg border border-border bg-background text-xs font-medium text-foreground transition-colors hover:bg-accent"
+      >
+        View on LinkedIn
+      </a>
+    </div>
+  </div>
+
+  <!-- PANEL 2: EMAIL (matches uploaded dvinci.tech screenshot) -->
+  <div data-popover-panel="email" hidden>
+    <div class="relative h-14 bg-secondary/70 border-b border-border overflow-hidden">
+      <div
+        class="absolute inset-0 opacity-15"
+        style="background-image: radial-gradient(currentColor 1px, transparent 1px); background-size: 8px 8px;"
+        aria-hidden="true"
+      />
+    </div>
+    <div class="px-4 pb-4">
+      <div class="-mt-7 mb-2.5 size-14 overflow-hidden rounded-full ring-4 ring-popover bg-muted">
+        <img
+          src={owner.portrait}
+          alt={owner.name}
+          width="56"
+          height="56"
+          class="size-full object-cover object-[50%_18%] saturate-[0.94] contrast-[1.03] brightness-[0.99]"
+        />
+      </div>
+
+      <div class="font-semibold text-[15px] leading-tight text-foreground">{owner.name}</div>
+      <div class="mt-0.5 truncate text-xs text-muted-foreground">{contact.email}</div>
+      <div class="mt-1 text-xs text-muted-foreground">{owner.location}</div>
+
+      <div class="my-3 border-t border-border" />
+
+      <p class="mb-1.5 text-[11px] text-muted-foreground">Write about</p>
+      <div class="space-y-0.5">
+        <a
+          href={`mailto:${contact.email}?subject=Role%20or%20internship%20opportunity`}
+          class="block rounded-lg px-2 py-1.5 text-[13px] text-foreground transition-colors hover:bg-accent"
+        >
+          A role or internship
+        </a>
+        <a
+          href={`mailto:${contact.email}?subject=Project%20or%20collaboration`}
+          class="block rounded-lg px-2 py-1.5 text-[13px] text-foreground transition-colors hover:bg-accent"
+        >
+          A project or collaboration
+        </a>
+        <a
+          href={`mailto:${contact.email}?subject=Hi%20Samuel`}
+          class="block rounded-lg px-2 py-1.5 text-[13px] text-foreground transition-colors hover:bg-accent"
+        >
+          Just saying hi
+        </a>
+      </div>
+
+      <div class="mt-3 grid grid-cols-2 gap-2">
+        <a
+          href={`mailto:${contact.email}`}
+          data-send-btn
+          data-state="idle"
+          class="btn-send btn-specular flex h-9 items-center justify-center gap-1.5 rounded-lg border border-border bg-background text-xs font-medium text-foreground transition-colors hover:bg-accent"
+        >
+          <span class="send-label">Send email</span>
+          <span class="send-icon-slot" aria-hidden="true">
+            <svg class="send-plane size-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+              <path d="m22 2-7 20-4-9-9-4Z" /><path d="M22 2 11 13" />
+            </svg>
+            <span class="send-spinner"></span>
+            <svg class="send-check size-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M20 6 9 17l-5-5" />
+            </svg>
+          </span>
+        </a>
+        <button
+          type="button"
+          data-copy-email={contact.email}
+          class="btn-specular flex h-9 cursor-pointer items-center justify-center gap-1.5 rounded-lg border border-border bg-background text-xs font-medium text-foreground transition-colors hover:bg-accent"
+        >
+          <span class="copy-label">Copy address</span>
+        </button>
+      </div>
+    </div>
+  </div>
+  </div>
+</div>

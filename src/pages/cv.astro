@@ -1,0 +1,272 @@
+---
+import '@fontsource-variable/geist';
+import '@fontsource-variable/geist-mono';
+import profile from '../data/profile.json';
+
+const { owner, experience, projects, education, certifications, languages } = profile;
+const cvProjects = ['hiring-intake', 'inclusive-access', 'hukm', 'cv-builder']
+  .map((id) => projects.find((p) => p.id === id))
+  .filter((p): p is (typeof projects)[number] => Boolean(p));
+
+const skillGroups = [
+  { label: 'Frontend & UI', items: ['React', 'Next.js', 'TypeScript', 'JavaScript', 'Tailwind CSS', 'Web Components (Shadow DOM)', 'shadcn/ui', 'Zustand', 'TanStack Query', 'Recharts'] },
+  { label: 'Backend & Systems', items: ['Node.js', 'NestJS', 'Express.js', 'PostgreSQL', 'pgvector', 'TypeORM', 'Prisma', 'Redis', 'RabbitMQ', 'Supabase', 'REST/OpenAPI 3.1', 'Socket.IO', 'JWT'] },
+  { label: 'Testing, AI & QA', items: ['Playwright (150+ E2E Tests)', 'Vitest', 'WCAG 2.2 AA', 'Manual & Functional QA', 'Ollama / ONNX Embeddings', 'RBAC & Fairness Testing'] },
+  { label: 'Languages & Tools', items: ['TypeScript', 'JavaScript', 'SQL', 'Python', 'Java', 'C++', 'PHP', 'Kotlin', 'Git', 'GitHub Actions', 'Docker', 'Figma'] }
+];
+---
+
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>{`${owner.name} — CV (${owner.role})`}</title>
+    <style>
+      @page {
+        size: A4;
+        margin: 8mm 11mm;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        background: #f5f5f5;
+        color: #111827;
+        font-family: "Geist Variable", "Geist", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+        font-size: 8.3pt;
+        line-height: 1.28;
+        -webkit-print-color-adjust: exact;
+        print-color-adjust: exact;
+      }
+      .sheet {
+        max-width: 210mm;
+        margin: 16px auto;
+        background: #ffffff;
+        padding: 11mm 13mm;
+        box-shadow: 0 8px 30px rgba(0, 0, 0, 0.08);
+      }
+      @media print {
+        body {
+          background: #ffffff;
+        }
+        .sheet {
+          margin: 0;
+          padding: 0;
+          box-shadow: none;
+          max-width: none;
+        }
+        .no-print {
+          display: none !important;
+        }
+      }
+      .toolbar {
+        max-width: 210mm;
+        margin: 14px auto 0;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 10px;
+        font-size: 13px;
+      }
+      .toolbar a,
+      .toolbar button {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        padding: 7px 14px;
+        border-radius: 8px;
+        border: 1px solid #d4d4d8;
+        background: #ffffff;
+        color: #111827;
+        text-decoration: none;
+        font-weight: 500;
+        cursor: pointer;
+      }
+      .toolbar .primary {
+        background: #111827;
+        color: #ffffff;
+        border-color: #111827;
+      }
+      header {
+        text-align: center;
+        margin-bottom: 6px;
+      }
+      h1 {
+        margin: 0;
+        font-size: 16.5pt;
+        font-weight: 700;
+        letter-spacing: 0.02em;
+        color: #0f172a;
+        text-transform: uppercase;
+      }
+      .headline {
+        margin: 1.5px 0 3px;
+        font-size: 8.9pt;
+        font-weight: 600;
+        color: #1e3a5f;
+      }
+      .contact-line {
+        margin: 1px 0;
+        font-size: 8pt;
+        color: #374151;
+      }
+      a {
+        color: #1d4ed8;
+        text-decoration: none;
+      }
+      a:hover {
+        text-decoration: underline;
+      }
+      h2 {
+        margin: 6px 0 3px;
+        padding-bottom: 1.5px;
+        border-bottom: 1px solid #1e3a5f;
+        font-size: 8.5pt;
+        font-weight: 700;
+        letter-spacing: 0.06em;
+        text-transform: uppercase;
+        color: #1e3a5f;
+      }
+      p {
+        margin: 0 0 2px;
+      }
+      .row-head {
+        display: flex;
+        justify-content: space-between;
+        align-items: baseline;
+        gap: 10px;
+        margin-top: 3px;
+      }
+      .row-title {
+        font-weight: 700;
+        font-size: 8.5pt;
+        color: #0f172a;
+      }
+      .row-meta {
+        font-size: 7.9pt;
+        color: #4b5563;
+        white-space: nowrap;
+      }
+      .row-sub {
+        font-size: 8pt;
+        font-style: italic;
+        color: #4b5563;
+        margin-bottom: 1.5px;
+      }
+      ul {
+        margin: 1.5px 0 3px;
+        padding-left: 14px;
+      }
+      li {
+        margin-bottom: 1.5px;
+      }
+      .stack-line {
+        font-size: 7.9pt;
+        color: #4b5563;
+        font-style: italic;
+        margin: -1px 0 2px 14px;
+      }
+      .skills-list p {
+        margin: 0 0 1.8px;
+        font-size: 8.1pt;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="toolbar no-print">
+      <a href="/">← Back to Portfolio</a>
+      <div style="display:flex;gap:8px;">
+        <a href="/cv.pdf" download="Samuel_Girma_CV.pdf" class="primary">Download PDF</a>
+        <button type="button" onclick="window.print()">Print</button>
+      </div>
+    </div>
+
+    <div class="sheet">
+      <header>
+        <h1>{owner.name}</h1>
+        <div class="headline">{owner.cvHeadline}</div>
+        <div class="contact-line">
+          {owner.location} | <a href={`tel:${owner.contact.phoneHref}`}>{owner.contact.phone}</a> | <a href={`mailto:${owner.contact.email}`}>{owner.contact.email}</a>
+        </div>
+        <div class="contact-line">
+          <a href={owner.contact.linkedin}>{owner.contact.linkedinDisplay}</a> | <a href={owner.contact.github}>{owner.contact.githubDisplay}</a> | <a href={owner.contact.website}>{owner.contact.websiteDisplay}</a>
+        </div>
+      </header>
+
+      <section>
+        <h2>Summary</h2>
+        <p>{owner.cvSummary}</p>
+      </section>
+
+      <section>
+        <h2>Experience</h2>
+        {experience.map((job) => (
+          <div>
+            <div class="row-head">
+              <span class="row-title">{job.role}</span>
+              <span class="row-meta">{job.period}</span>
+            </div>
+            <div class="row-sub">{job.company}, {job.location}</div>
+            <ul>
+              {job.bullets.map((b) => <li>{b}</li>)}
+            </ul>
+          </div>
+        ))}
+      </section>
+
+      <section>
+        <h2>Hackathons &amp; Projects</h2>
+        {cvProjects.map((proj) => (
+          <div>
+            <div class="row-head">
+              <span class="row-title">{proj.name} — {proj.subtitle}</span>
+              <span class="row-meta">
+                {proj.liveUrl && (
+                  <a href={proj.liveUrl}>{proj.liveUrl.replace(/^https?:\/\//, '').replace(/\/$/, '')}</a>
+                )}
+                {proj.liveUrl && proj.githubUrl && ' · '}
+                {proj.githubUrl && (
+                  <a href={proj.githubUrl}>GitHub</a>
+                )}
+                {!proj.liveUrl && !proj.githubUrl && (proj.status === 'NDA' ? 'NDA · Anonymized' : proj.year)}
+              </span>
+            </div>
+            <ul>
+              <li>{proj.description.replace(/\s*\(Hosted on Render[^)]*\)/i, '')}</li>
+            </ul>
+            <p class="stack-line">Stack: {proj.stack.join(', ')}</p>
+          </div>
+        ))}
+      </section>
+
+      <section class="skills-list">
+        <h2>Technical Skills</h2>
+        {skillGroups.map((g) => (
+          <p><strong>{g.label}:</strong> {g.items.join(', ')}</p>
+        ))}
+      </section>
+
+      <section>
+        <h2>Education</h2>
+        {education.map((edu) => (
+          <div>
+            <div class="row-head">
+              <span class="row-title">{edu.degree}</span>
+              <span class="row-meta">{edu.period}</span>
+            </div>
+            <div class="row-sub">{edu.institution}, {edu.location}</div>
+            <p style="font-size:8.4pt;color:#4b5563;">Relevant coursework: {edu.coursework}</p>
+          </div>
+        ))}
+      </section>
+
+      <section>
+        <h2>Certifications &amp; Languages</h2>
+        <p><strong>Certification:</strong> {certifications.join('; ')} · <strong>Award:</strong> Top 3, ALX Accessibility Hackathon (2026)</p>
+        <p><strong>Languages:</strong> {languages.join(', ')}</p>
+      </section>
+    </div>
+  </body>
+</html>

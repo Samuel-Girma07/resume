@@ -1,0 +1,477 @@
+---
+---
+<!-- Slide-Over Interactive Case-Study Drawers for Emebet Academy, Enterprise Hiring Intake & HUKM -->
+<div
+  id="drawer-backdrop"
+  hidden
+  class="no-print fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/70 p-0 sm:p-4 backdrop-blur-[2px]"
+>
+  <div
+    id="drawer-dialog"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="drawer-title"
+    class="relative flex max-h-[88dvh] w-full sm:max-w-2xl flex-col overflow-hidden rounded-t-[16px] sm:rounded-[16px] border border-border bg-popover text-popover-foreground shadow-2xl"
+  >
+    <!-- Header -->
+    <div class="flex items-start justify-between gap-3 border-b border-border px-5 py-4">
+      <div class="min-w-0">
+        <button
+          type="button"
+          id="drawer-back-to-palette"
+          hidden
+          class="mb-1.5 inline-flex cursor-pointer items-center gap-1 rounded-[6px] border border-border bg-secondary px-2 py-0.5 font-mono text-[11px] text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
+        >
+          <svg class="size-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M19 12H5" /><path d="m12 19-7-7 7-7" />
+          </svg>
+          <span>Back to AI chat</span>
+        </button>
+        <p id="drawer-kicker" class="font-mono text-[11px] uppercase tracking-[0.14em] text-muted-foreground"></p>
+        <h3 id="drawer-title" class="mt-0.5 text-lg font-semibold text-foreground"></h3>
+      </div>
+      <div class="flex items-center gap-2 shrink-0">
+        <kbd class="hidden sm:inline-flex items-center rounded-[5px] border border-border bg-background px-1.5 py-0.5 font-mono text-[10px] leading-none text-muted-foreground">ESC</kbd>
+        <button
+          type="button"
+          id="drawer-close"
+          aria-label="Close case study drawer"
+          class="inline-flex size-9 shrink-0 cursor-pointer items-center justify-center rounded-lg border border-border text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
+        >
+          <svg class="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M18 6 6 18" /><path d="m6 6 12 12" />
+          </svg>
+        </button>
+      </div>
+    </div>
+
+    <!-- Scrollable Body -->
+    <div class="overflow-y-auto px-5 py-4 space-y-5">
+      <!-- EMEBET ACADEMY INTERACTIVE VIEW -->
+      <div id="drawer-panel-emebet" hidden class="space-y-4">
+        <!-- Text-only Overview (shown first) -->
+        <div data-drawer-overview class="space-y-4">
+          <div class="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
+            <div class="inline-flex items-center gap-2">
+              <span class="inline-flex size-5 items-center justify-center rounded bg-white p-0.5 border border-border">
+                <img src="/logos/vintage-icon.png" alt="Vintage Technologies" width="16" height="16" loading="lazy" decoding="async" class="size-full object-contain" />
+              </span>
+              <span>Vintage Technologies PLC · 2026</span>
+            </div>
+            <span class="rounded-full px-2 py-0.5 text-[11px] font-medium leading-none" style="background-color: var(--ongoing-bg); color: var(--ongoing-fg);">Private · Production</span>
+          </div>
+
+          <div class="space-y-3 text-sm leading-relaxed text-muted-foreground">
+            <p class="text-foreground/95">
+              Emebet Academy is an online learning platform built for five different user groups—students, instructors, staff, finance admins, and super admins.
+            </p>
+            <p>
+              I build the day-to-day screens each group uses, protect paid video and PDF lessons from being shared outside the platform, and help manage who is allowed to perform sensitive actions like issuing certificates or approving payouts.
+            </p>
+          </div>
+
+          <ul class="space-y-2 border-t border-border pt-3 text-xs leading-relaxed text-muted-foreground">
+            <li class="flex gap-2"><span class="text-amber-400">•</span><span>Dashboards and real-time notifications tailored to each user role.</span></li>
+            <li class="flex gap-2"><span class="text-amber-400">•</span><span>Protected course videos and PDF documents that only open for enrolled learners.</span></li>
+            <li class="flex gap-2"><span class="text-amber-400">•</span><span>Flexible account-level access overrides with safe defaults and instant updates.</span></li>
+          </ul>
+
+          <div class="flex flex-wrap items-center justify-end gap-2 pt-2">
+            <button
+              type="button"
+              data-open-tech
+              class="btn-specular inline-flex cursor-pointer items-center gap-1.5 rounded-[10px] border border-border bg-secondary px-3.5 py-2 text-xs font-medium text-foreground transition-colors hover:border-white/20 hover:bg-accent"
+            >
+              <span>Open technical analysis</span>
+              <svg class="size-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M5 12h14" /><path d="m12 5 7 7-7 7" />
+              </svg>
+            </button>
+          </div>
+        </div>
+
+        <!-- Technical Analysis (opened on demand) -->
+        <div data-drawer-tech hidden class="space-y-4">
+          <div class="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
+            <button
+              type="button"
+              data-back-overview
+              class="inline-flex cursor-pointer items-center gap-1 rounded-[6px] border border-border bg-secondary px-2 py-1 text-xs text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
+            >
+              <svg class="size-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M19 12H5" /><path d="m12 19-7-7 7-7" />
+              </svg>
+              <span>Back to overview</span>
+            </button>
+            <span class="font-mono text-[11px]">5 User Roles · Web App</span>
+          </div>
+
+        <!-- Tabs -->
+        <div class="flex flex-wrap gap-1.5 border-b border-border pb-3" role="tablist" aria-label="Emebet Academy project tabs">
+          <button type="button" role="tab" data-emebet-tab="diff" aria-selected="true" class="emebet-tab cursor-pointer rounded-[8px] border border-border border-b-2 border-b-amber-400 bg-white/[0.08] px-3 py-1.5 text-xs font-medium text-foreground">
+            01 · Permissions Demo
+          </button>
+          <button type="button" role="tab" data-emebet-tab="flows" aria-selected="false" class="emebet-tab cursor-pointer rounded-[8px] border border-border bg-secondary/40 px-3 py-1.5 text-xs font-medium text-muted-foreground hover:text-foreground">
+            02 · Key Features
+          </button>
+          <button type="button" role="tab" data-emebet-tab="security" aria-selected="false" class="emebet-tab cursor-pointer rounded-[8px] border border-border bg-secondary/40 px-3 py-1.5 text-xs font-medium text-muted-foreground hover:text-foreground">
+            03 · Safety &amp; Access
+          </button>
+        </div>
+
+        <!-- Tab 1: Interactive Permissions Demo -->
+        <div data-emebet-pane="diff" class="space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div class="flex items-center gap-1.5 text-xs">
+              <span class="font-mono text-[11px] text-muted-foreground">Role:</span>
+              <button type="button" data-rbac-role="instructor" class="rbac-role-btn cursor-pointer rounded-md border border-border border-b-2 border-b-amber-400 bg-white/[0.08] px-2.5 py-1 text-xs font-medium text-foreground">Instructor</button>
+              <button type="button" data-rbac-role="student" class="rbac-role-btn cursor-pointer rounded-md border border-border bg-secondary/40 px-2.5 py-1 text-xs font-medium text-muted-foreground">Student</button>
+              <button type="button" data-rbac-role="admin" class="rbac-role-btn cursor-pointer rounded-md border border-border bg-secondary/40 px-2.5 py-1 text-xs font-medium text-muted-foreground">Finance Admin</button>
+            </div>
+            <div class="flex items-center gap-2">
+              <span id="rbac-redis-key" class="rounded-md border border-border bg-secondary px-2 py-1 text-[11px] text-foreground tabular-nums">
+                Version 3
+              </span>
+              <button type="button" id="rbac-reset" class="cursor-pointer rounded-md border border-border px-2 py-1 text-xs text-muted-foreground hover:bg-accent hover:text-foreground">
+                Reset
+              </button>
+            </div>
+          </div>
+
+          <div id="rbac-rows" class="space-y-2"></div>
+
+          <div class="rounded-[10px] border border-border bg-secondary px-3 py-2 text-[11px] text-muted-foreground flex flex-wrap items-center justify-between gap-2">
+            <span id="rbac-redis-log" class="text-foreground">Pick a role or toggle an override to see who gets access.</span>
+            <span>Blocks always override allows</span>
+          </div>
+        </div>
+
+        <!-- Tab 2: Key Features -->
+        <div data-emebet-pane="flows" hidden class="space-y-3">
+          <div class="rounded-[12px] border border-border bg-secondary p-3.5 overflow-x-auto">
+            <svg viewBox="0 0 600 130" class="w-full min-w-[440px] h-auto" role="img" aria-label="How user actions are checked and saved">
+              <defs>
+                <marker id="wf-arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+                  <path d="M0,1 L9,5 L0,9 Z" fill="currentColor" class="text-muted-foreground" />
+                </marker>
+              </defs>
+              <g font-family="var(--font-mono)" font-size="10" fill="currentColor">
+                <rect x="8" y="34" width="120" height="54" rx="8" fill="none" stroke="currentColor" stroke-opacity="0.25" />
+                <text x="68" y="56" text-anchor="middle" font-weight="600">User Action</text>
+                <text x="68" y="73" text-anchor="middle" opacity="0.65">5 Role Views</text>
+
+                <line x1="128" y1="61" x2="162" y2="61" stroke="currentColor" stroke-opacity="0.4" marker-end="url(#wf-arrow)" />
+
+                <rect x="166" y="34" width="136" height="54" rx="8" fill="none" stroke="currentColor" stroke-opacity="0.25" />
+                <text x="234" y="56" text-anchor="middle" font-weight="600">Access Check</text>
+                <text x="234" y="73" text-anchor="middle" opacity="0.65">Role &amp; Overrides</text>
+
+                <line x1="302" y1="61" x2="336" y2="61" stroke="currentColor" stroke-opacity="0.4" marker-end="url(#wf-arrow)" />
+
+                <rect x="340" y="34" width="128" height="54" rx="8" fill="none" stroke="currentColor" stroke-opacity="0.25" />
+                <text x="404" y="56" text-anchor="middle" font-weight="600">Saved Safely</text>
+                <text x="404" y="73" text-anchor="middle" opacity="0.65">All-or-Nothing</text>
+
+                <line x1="468" y1="61" x2="500" y2="61" stroke="currentColor" stroke-opacity="0.4" marker-end="url(#wf-arrow)" />
+
+                <rect x="504" y="34" width="88" height="54" rx="8" fill="none" stroke="#f59e0b" stroke-opacity="0.8" />
+                <text x="548" y="56" text-anchor="middle" font-weight="600" fill="#f59e0b">Updated</text>
+                <text x="548" y="73" text-anchor="middle" opacity="0.75">Instant Sync</text>
+              </g>
+            </svg>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs">
+            <div class="rounded-[10px] border border-border bg-secondary p-3"><strong class="text-foreground">Quiz Retries &amp; Waivers</strong><p class="mt-1 text-muted-foreground">Admins can give extra quiz attempts to a single student without changing the course for everyone else.</p></div>
+            <div class="rounded-[10px] border border-border bg-secondary p-3"><strong class="text-foreground">Verifiable Certificates</strong><p class="mt-1 text-muted-foreground">Completion certificates are issued automatically and can be verified through a public link.</p></div>
+            <div class="rounded-[10px] border border-border bg-secondary p-3"><strong class="text-foreground">Instructor Payouts</strong><p class="mt-1 text-muted-foreground">Step-by-step approval flow so instructors are never paid twice or approved by the wrong role.</p></div>
+            <div class="rounded-[10px] border border-border bg-secondary p-3"><strong class="text-foreground">Dashboards &amp; Live Alerts</strong><p class="mt-1 text-muted-foreground">Clear charts and real-time notifications keep staff and students updated immediately.</p></div>
+          </div>
+        </div>
+
+        <!-- Tab 3: Safety & Access -->
+        <div data-emebet-pane="security" hidden class="divide-y divide-border rounded-[12px] border border-border bg-secondary text-xs">
+          <div class="flex flex-col sm:flex-row sm:justify-between gap-1 px-3.5 py-2.5"><strong class="text-foreground">Protected Course Videos</strong><span class="text-muted-foreground">Lessons only play for enrolled users with active access</span></div>
+          <div class="flex flex-col sm:flex-row sm:justify-between gap-1 px-3.5 py-2.5"><strong class="text-foreground">Protected PDF Viewer</strong><span class="text-muted-foreground">Course documents cannot be leaked by sharing a direct URL</span></div>
+          <div class="flex flex-col sm:flex-row sm:justify-between gap-1 px-3.5 py-2.5"><strong class="text-foreground">Account Sign-In Safety</strong><span class="text-muted-foreground">Expiring sessions, clean logouts, and required password resets</span></div>
+          <div class="flex flex-col sm:flex-row sm:justify-between gap-1 px-3.5 py-2.5"><strong class="text-foreground">Consistent Access Checks</strong><span class="text-muted-foreground">Clear error messages and tightened rules across every section</span></div>
+        </div>
+        </div>
+      </div>
+
+      <!-- ENTERPRISE HIRING INTAKE SYSTEM (INTERACTIVE PREVIEW) -->
+      <div id="drawer-panel-hiring-intake" hidden class="space-y-4">
+        <!-- Text-only Overview (shown first) -->
+        <div data-drawer-overview class="space-y-4">
+          <div class="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
+            <span>2-Person Team · 2026</span>
+            <span class="rounded-full px-2 py-0.5 text-[11px] font-medium leading-none" style="background-color: var(--ongoing-bg); color: var(--ongoing-fg);">Private · Self-Hosted</span>
+          </div>
+
+          <div class="space-y-3 text-sm leading-relaxed text-muted-foreground">
+            <p class="text-foreground/95">
+              Hiring Intake is a private recruiting tool that gathers job applications from email and job boards, reads resumes locally for privacy, and helps HR teams build fair shortlists.
+            </p>
+            <p>
+              I owned the backend pipeline that tracks each application safely, checks candidates against job requirements, and ranks applicants transparently—while leaving recruiters in full control to review or override any score.
+            </p>
+          </div>
+
+          <ul class="space-y-2 border-t border-border pt-3 text-xs leading-relaxed text-muted-foreground">
+            <li class="flex gap-2"><span class="text-amber-400">•</span><span>Processes every application reliably so nothing is lost or scored twice.</span></li>
+            <li class="flex gap-2"><span class="text-amber-400">•</span><span>Blind scoring strips names before ranking to help keep evaluations fair.</span></li>
+            <li class="flex gap-2"><span class="text-amber-400">•</span><span>Self-hosted so applicant resumes stay private instead of leaving the company.</span></li>
+          </ul>
+
+          <div class="flex flex-wrap items-center justify-end gap-2 pt-2">
+            <button
+              type="button"
+              data-open-tech
+              class="btn-specular inline-flex cursor-pointer items-center gap-1.5 rounded-[10px] border border-border bg-secondary px-3.5 py-2 text-xs font-medium text-foreground transition-colors hover:border-white/20 hover:bg-accent"
+            >
+              <span>Open technical analysis</span>
+              <svg class="size-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M5 12h14" /><path d="m12 5 7 7-7 7" />
+              </svg>
+            </button>
+          </div>
+        </div>
+
+        <!-- Technical Analysis (opened on demand) -->
+        <div data-drawer-tech hidden class="space-y-4">
+          <div class="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
+            <button
+              type="button"
+              data-back-overview
+              class="inline-flex cursor-pointer items-center gap-1 rounded-[6px] border border-border bg-secondary px-2 py-1 text-xs text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
+            >
+              <svg class="size-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M19 12H5" /><path d="m12 19-7-7 7-7" />
+              </svg>
+              <span>Back to overview</span>
+            </button>
+            <span class="font-mono text-[11px]">2-Person Team · 2026</span>
+          </div>
+
+        <div class="flex flex-wrap gap-1.5 border-b border-border pb-3" role="tablist" aria-label="Hiring Intake project tabs">
+          <button type="button" role="tab" data-intake-tab="pipeline" aria-selected="true" class="intake-tab cursor-pointer rounded-[8px] border border-border border-b-2 border-b-amber-400 bg-white/[0.08] px-3 py-1.5 text-xs font-medium text-foreground">
+            01 · Ranking Demo
+          </button>
+          <button type="button" role="tab" data-intake-tab="scale" aria-selected="false" class="intake-tab cursor-pointer rounded-[8px] border border-border bg-secondary/40 px-3 py-1.5 text-xs font-medium text-muted-foreground hover:text-foreground">
+            02 · My Role
+          </button>
+          <button type="button" role="tab" data-intake-tab="security" aria-selected="false" class="intake-tab cursor-pointer rounded-[8px] border border-border bg-secondary/40 px-3 py-1.5 text-xs font-medium text-muted-foreground hover:text-foreground">
+            03 · Fairness &amp; Privacy
+          </button>
+        </div>
+
+        <!-- Tab 1: Flow + Interactive Ranking Slider -->
+        <div data-intake-pane="pipeline" class="space-y-3.5">
+          <div class="rounded-[12px] border border-border bg-secondary p-3.5 overflow-x-auto">
+            <svg viewBox="0 0 600 106" class="w-full min-w-[440px] h-auto" role="img" aria-label="5-step candidate review flow">
+              <defs>
+                <marker id="intake-arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+                  <path d="M0,1 L9,5 L0,9 Z" fill="currentColor" class="text-muted-foreground" />
+                </marker>
+              </defs>
+              <g font-family="var(--font-mono)" font-size="9.5" fill="currentColor">
+                <rect x="6" y="24" width="98" height="54" rx="8" fill="none" stroke="currentColor" stroke-opacity="0.25" />
+                <text x="55" y="47" text-anchor="middle" font-weight="600">Collect</text>
+                <text x="55" y="63" text-anchor="middle" opacity="0.65">Email &amp; Boards</text>
+
+                <line x1="104" y1="51" x2="124" y2="51" stroke="currentColor" stroke-opacity="0.4" marker-end="url(#intake-arrow)" />
+
+                <rect x="128" y="24" width="102" height="54" rx="8" fill="none" stroke="currentColor" stroke-opacity="0.25" />
+                <text x="179" y="47" text-anchor="middle" font-weight="600">Queue</text>
+                <text x="179" y="63" text-anchor="middle" opacity="0.65">Safe Retries</text>
+
+                <line x1="230" y1="51" x2="250" y2="51" stroke="currentColor" stroke-opacity="0.4" marker-end="url(#intake-arrow)" />
+
+                <rect x="254" y="24" width="102" height="54" rx="8" fill="none" stroke="currentColor" stroke-opacity="0.25" />
+                <text x="305" y="47" text-anchor="middle" font-weight="600">Read CVs</text>
+                <text x="305" y="63" text-anchor="middle" opacity="0.65">Local AI</text>
+
+                <line x1="356" y1="51" x2="376" y2="51" stroke="currentColor" stroke-opacity="0.4" marker-end="url(#intake-arrow)" />
+
+                <rect x="380" y="24" width="98" height="54" rx="8" fill="none" stroke="currentColor" stroke-opacity="0.25" />
+                <text x="429" y="47" text-anchor="middle" font-weight="600">Match</text>
+                <text x="429" y="63" text-anchor="middle" opacity="0.65">Skills &amp; Fit</text>
+
+                <line x1="478" y1="51" x2="498" y2="51" stroke="currentColor" stroke-opacity="0.4" marker-end="url(#intake-arrow)" />
+
+                <rect x="502" y="24" width="92" height="54" rx="8" fill="none" stroke="#f59e0b" stroke-opacity="0.85" />
+                <text x="548" y="47" text-anchor="middle" font-weight="600" fill="#f59e0b">Rank</text>
+                <text x="548" y="63" text-anchor="middle" opacity="0.75">Shortlist</text>
+              </g>
+            </svg>
+          </div>
+
+          <div class="rounded-[12px] border border-border bg-secondary p-3.5 space-y-3">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <p class="text-xs font-semibold text-foreground">Try the Ranking Slider</p>
+                <p class="text-[11px] text-muted-foreground">Slide to balance exact requirements against overall role fit using sample candidates.</p>
+              </div>
+              <button type="button" id="intake-formula-reset" class="cursor-pointer rounded-md border border-border px-2 py-1 text-xs text-muted-foreground hover:bg-accent hover:text-foreground">
+                Reset 75/25
+              </button>
+            </div>
+
+            <div class="space-y-1.5">
+              <div class="flex items-center justify-between font-mono text-[11px]">
+                <span class="text-foreground">Exact Skills: <strong id="intake-w-struct">75%</strong></span>
+                <span class="text-amber-300">Overall Fit: <strong id="intake-w-sem">25%</strong></span>
+              </div>
+              <input
+                id="intake-weight-slider"
+                type="range"
+                min="0"
+                max="100"
+                step="5"
+                value="75"
+                aria-label="Exact skills vs overall fit weight"
+                class="w-full accent-amber-400 cursor-pointer"
+              />
+            </div>
+
+            <div id="intake-rank-rows" class="space-y-1.5"></div>
+          </div>
+        </div>
+
+        <!-- Tab 2: My Role -->
+        <div data-intake-pane="scale" hidden class="space-y-3">
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
+            <div class="rounded-[10px] border border-border bg-secondary p-3">
+              <div class="font-mono text-[10px] uppercase tracking-wider text-muted-foreground">Team</div>
+              <div class="mt-1 font-mono text-sm font-semibold text-foreground">2 Developers</div>
+            </div>
+            <div class="rounded-[10px] border border-border bg-secondary p-3">
+              <div class="font-mono text-[10px] uppercase tracking-wider text-muted-foreground">API Routes</div>
+              <div class="mt-1 font-mono text-sm font-semibold text-foreground">44 Actions</div>
+            </div>
+            <div class="rounded-[10px] border border-border bg-secondary p-3">
+              <div class="font-mono text-[10px] uppercase tracking-wider text-muted-foreground">Tests</div>
+              <div class="mt-1 font-mono text-sm font-semibold text-foreground">119 Files</div>
+            </div>
+            <div class="rounded-[10px] border border-border bg-secondary p-3">
+              <div class="font-mono text-[10px] uppercase tracking-wider text-muted-foreground">My Commits</div>
+              <div class="mt-1 font-mono text-sm font-semibold text-foreground">133 Total</div>
+            </div>
+          </div>
+
+          <div class="divide-y divide-border rounded-[12px] border border-border bg-secondary text-xs">
+            <div class="flex flex-col sm:flex-row sm:justify-between gap-1 px-3.5 py-2.5"><strong class="text-foreground">Candidate Pipeline</strong><span class="text-muted-foreground">Built reliable stages so no application is lost or counted twice</span></div>
+            <div class="flex flex-col sm:flex-row sm:justify-between gap-1 px-3.5 py-2.5"><strong class="text-foreground">Requirement Matching</strong><span class="text-muted-foreground">Checks experience, skills, and overlapping work dates automatically</span></div>
+            <div class="flex flex-col sm:flex-row sm:justify-between gap-1 px-3.5 py-2.5"><strong class="text-foreground">Local AI Processing</strong><span class="text-muted-foreground">Reads resumes privately without sending applicant data to outside APIs</span></div>
+            <div class="flex flex-col sm:flex-row sm:justify-between gap-1 px-3.5 py-2.5"><strong class="text-foreground">Automated Checks</strong><span class="text-muted-foreground">Runs tests, security checks, and packaging automatically on every update</span></div>
+          </div>
+          <p class="text-[11px] text-muted-foreground">
+            Built with a teammate who handled email/job-board collection, document scanning, and the recruiter interface. Self-hosted privately, so no public link is shared.
+          </p>
+        </div>
+
+        <!-- Tab 3: Fairness & Privacy -->
+        <div data-intake-pane="security" hidden class="divide-y divide-border rounded-[12px] border border-border bg-secondary text-xs">
+          <div class="flex flex-col sm:flex-row sm:justify-between gap-1 px-3.5 py-2.5"><strong class="text-foreground">Blind Scoring</strong><span class="text-muted-foreground">Names are removed before scoring so swapping names never changes the score</span></div>
+          <div class="flex flex-col sm:flex-row sm:justify-between gap-1 px-3.5 py-2.5"><strong class="text-foreground">Company Separation</strong><span class="text-muted-foreground">Each employer's candidates and keys stay completely isolated</span></div>
+          <div class="flex flex-col sm:flex-row sm:justify-between gap-1 px-3.5 py-2.5"><strong class="text-foreground">Data Privacy</strong><span class="text-muted-foreground">Supports opt-out links, deletion requests, and automatic old-data cleanup</span></div>
+          <div class="flex flex-col sm:flex-row sm:justify-between gap-1 px-3.5 py-2.5"><strong class="text-foreground">Safe External Reads</strong><span class="text-muted-foreground">Only reads from partner job boards—never modifies listings</span></div>
+          <div class="flex flex-col sm:flex-row sm:justify-between gap-1 px-3.5 py-2.5"><strong class="text-foreground">Recruiter Control</strong><span class="text-muted-foreground">HR can always override scores with a full history of changes kept</span></div>
+        </div>
+        </div>
+      </div>
+
+      <!-- HUKM INTERACTIVE VIEW -->
+      <div id="drawer-panel-hukm" hidden class="space-y-4">
+        <!-- Text-only Overview (shown first) -->
+        <div data-drawer-overview class="space-y-4">
+          <div class="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
+            <span>Legal Assistant · English &amp; Amharic · 2025</span>
+            <span class="inline-flex shrink-0 items-center gap-1 rounded-full bg-secondary px-2 py-0.5 text-[11px] font-medium leading-none text-foreground">
+              <span class="size-1.5 rounded-full bg-emerald-500" aria-hidden="true" />
+              Live
+            </span>
+          </div>
+
+          <div class="space-y-3 text-sm leading-relaxed text-muted-foreground">
+            <p class="text-foreground/95">
+              HUKM is a bilingual legal assistant that helps people understand situations under Ethiopia&apos;s Criminal Code in plain English or Amharic.
+            </p>
+            <p>
+              Instead of guessing, it looks up the exact law articles that apply, breaks the situation down clearly, cites every source, and lets users ask follow-up questions in the same chat.
+            </p>
+          </div>
+
+          <ul class="space-y-2 border-t border-border pt-3 text-xs leading-relaxed text-muted-foreground">
+            <li class="flex gap-2"><span class="text-amber-400">•</span><span>Answers are grounded directly in Ethiopian Criminal Code articles with citations.</span></li>
+            <li class="flex gap-2"><span class="text-amber-400">•</span><span>Includes a bilingual legal resources directory in English and Amharic.</span></li>
+            <li class="flex gap-2"><span class="text-amber-400">•</span><span>Supports multi-turn follow-up questions without losing context.</span></li>
+          </ul>
+
+          <div class="flex flex-wrap items-center justify-between gap-2 pt-2">
+            <a
+              href="https://hukm-et.vercel.app/"
+              target="_blank"
+              rel="noopener noreferrer"
+              class="inline-flex items-center gap-1 text-xs font-medium text-muted-foreground underline decoration-white/25 underline-offset-4 transition-colors hover:text-foreground hover:decoration-amber-400"
+            >
+              <span>Open Live App</span>
+              <svg class="size-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M7 7h10v10" /><path d="M7 17 17 7" />
+              </svg>
+            </a>
+            <button
+              type="button"
+              data-open-tech
+              class="btn-specular inline-flex cursor-pointer items-center gap-1.5 rounded-[10px] border border-border bg-secondary px-3.5 py-2 text-xs font-medium text-foreground transition-colors hover:border-white/20 hover:bg-accent"
+            >
+              <span>Open technical analysis</span>
+              <svg class="size-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M5 12h14" /><path d="m12 5 7 7-7 7" />
+              </svg>
+            </button>
+          </div>
+        </div>
+
+        <!-- Technical Analysis (opened on demand) -->
+        <div data-drawer-tech hidden class="space-y-4">
+          <div class="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
+            <button
+              type="button"
+              data-back-overview
+              class="inline-flex cursor-pointer items-center gap-1 rounded-[6px] border border-border bg-secondary px-2 py-1 text-xs text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
+            >
+              <svg class="size-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M19 12H5" /><path d="m12 19-7-7 7-7" />
+              </svg>
+              <span>Back to overview</span>
+            </button>
+            <a href="https://hukm-et.vercel.app/" target="_blank" rel="noopener noreferrer" class="font-medium text-foreground underline decoration-white/30 underline-offset-4 transition-colors hover:decoration-amber-400">
+              Open Live App ↗
+            </a>
+          </div>
+
+        <!-- Clean 16:9 slide toggle -->
+        <div class="space-y-2">
+          <div class="aspect-[16/9] w-full overflow-hidden rounded-[12px] border border-border bg-black">
+            <img id="hukm-drawer-img" src="/projects/hukm-slide2.png" alt="HUKM interface screenshot" width="640" height="360" loading="lazy" decoding="async" class="size-full object-cover object-top" />
+          </div>
+          <div class="flex items-center justify-between text-xs">
+            <span id="hukm-drawer-caption" class="text-muted-foreground">Bilingual Legal Resources (EN · አማ)</span>
+            <div class="flex gap-1.5">
+              <button type="button" data-hukm-slide="0" class="hukm-slide-btn cursor-pointer rounded-[6px] border border-border border-b-2 border-b-amber-400 bg-white/[0.08] px-2.5 py-1 text-xs font-medium text-foreground">01</button>
+              <button type="button" data-hukm-slide="1" class="hukm-slide-btn cursor-pointer rounded-[6px] border border-border bg-secondary px-2.5 py-1 text-xs font-medium text-muted-foreground">02</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Interactive 7-Step Flow -->
+        <div class="space-y-2.5">
+          <p class="font-mono text-[11px] uppercase tracking-[0.12em] text-muted-foreground">How HUKM Answers a Question</p>
+          <div id="hukm-steps-rail" class="grid grid-cols-7 gap-1"></div>
+          <div id="hukm-step-detail" class="rounded-[12px] border border-border bg-secondary p-3.5 text-xs space-y-1.5"></div>
+        </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>

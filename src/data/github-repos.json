@@ -1,0 +1,47 @@
+{
+  "repos": [
+    {
+      "name": "inclusive-access",
+      "owner": "newal-dev",
+      "description": "2-line embeddable Web Components accessibility plugin for 6 Ethiopian languages with voice & WCAG 2.2 AA",
+      "tech": ["JavaScript", "Web Components", "Node.js", "Docker", "Playwright"],
+      "url": "https://github.com/newal-dev/inclusive-access"
+    },
+    {
+      "name": "cv-builder-platform",
+      "owner": "Samuel-Girma07",
+      "description": "SSR CV & Cover Letter Builder with Node.js, Express, PostgreSQL, and NVIDIA NIM AI",
+      "tech": ["JavaScript", "PostgreSQL"],
+      "url": "https://github.com/Samuel-Girma07/cv-builder-platform"
+    },
+    {
+      "name": "lingoflow-translation-tool",
+      "owner": "Samuel-Girma07",
+      "description": "AI-Powered Language Translation Tool built with Next.js, TypeScript, Tailwind CSS & shadcn/ui",
+      "tech": ["TypeScript", "Next.js"],
+      "url": "https://github.com/Samuel-Girma07/lingoflow-translation-tool"
+    },
+    {
+      "name": "pdf-parser-service",
+      "owner": "Samuel-Girma07",
+      "description": "Python PDF document & resume parsing service",
+      "tech": ["Python"],
+      "url": "https://github.com/Samuel-Girma07/pdf-parser-service"
+    },
+    {
+      "name": "act-gpa-calculator",
+      "owner": "Samuel-Girma07",
+      "description": "Kotlin GPA calculator built for American College of Technology students",
+      "tech": ["Kotlin"],
+      "url": "https://github.com/Samuel-Girma07/act-gpa-calculator"
+    },
+    {
+      "name": "Techshop-Ethiopia",
+      "owner": "Samuel-Girma07",
+      "description": "Electronics shopping website with custom PHP & MySQL admin panel",
+      "tech": ["PHP", "MySQL"],
+      "url": "https://github.com/Samuel-Girma07/Techshop-Ethiopia"
+    }
+  ],
+  "syncedAt": "2026-12-19T00:00:00Z"
+}

@@ -1,0 +1,65 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import SectionIndex from '../components/SectionIndex.astro';
+import ScrollZigZag from '../components/ScrollZigZag.astro';
+import Hero from '../components/Hero.astro';
+import Experience from '../components/Experience.astro';
+import Achievements from '../components/Achievements.astro';
+import Projects from '../components/Projects.astro';
+import GitHubActivity from '../components/GitHubActivity.astro';
+import Skills from '../components/Skills.astro';
+import Education from '../components/Education.astro';
+import Contact from '../components/Contact.astro';
+import FooterTopography from '../components/FooterTopography.astro';
+import ProjectDrawers from '../components/ProjectDrawers.astro';
+import LaunchToastAndPalette from '../components/LaunchToastAndPalette.astro';
+import SocialPopover from '../components/SocialPopover.astro';
+---
+
+<BaseLayout>
+  <div id="page-shell" class="relative min-h-dvh w-full overflow-x-clip">
+    <!-- Full-bleed Top FlickeringGrid Ambient Band (ends right below Hero portrait) -->
+    <div
+      id="hero-flicker-band"
+      data-end-anchor="#hero-portrait"
+      class="no-print pointer-events-none absolute inset-x-0 top-0 h-[156px] sm:h-[204px] md:h-[224px] overflow-hidden z-0"
+      style="mask-image: linear-gradient(to bottom, black 0%, black 60%, transparent 100%); -webkit-mask-image: linear-gradient(to bottom, black 0%, black 60%, transparent 100%);"
+      aria-hidden="true"
+    >
+      <canvas
+        data-flickering-grid
+        data-square-size="3"
+        data-grid-gap="4"
+        data-max-opacity="0.22"
+        data-flicker-chance="0.3"
+        class="size-full"
+      />
+    </div>
+
+    <!-- Scroll-driven zig-zag trail strictly behind foreground cards & text, terminating at the Topography footer -->
+    <ScrollZigZag />
+
+    <SectionIndex />
+
+    <div class="relative z-10 mx-auto w-full max-w-2xl px-6 pt-12 pb-6 sm:pt-24 sm:pb-10">
+      <main id="main-content" class="relative flex w-full min-w-0 flex-col gap-14">
+        <Hero />
+        <Experience />
+        <Projects />
+        <Achievements />
+        <GitHubActivity />
+        <Skills />
+        <Education />
+        <Contact />
+      </main>
+    </div>
+
+    <FooterTopography />
+  </div>
+
+  <ProjectDrawers />
+  <LaunchToastAndPalette />
+  <SocialPopover />
+
+  <script src="../scripts/main.ts"></script>
+</BaseLayout>

@@ -1,0 +1,963 @@
+import { applyPerfDataset, getPerfProfile } from './perf';
+import { initFlickeringGrids, initHalftoneFields } from './canvases';
+import { initSocialPopover } from './popover';
+import { initSkillsTracer } from './skills';
+import { initScrollZigZag } from './zigzag';
+import {
+  initMagnetButtons,
+  initDynamicCards,
+  initCountUps,
+  initHeatmapTooltips
+} from './cards';
+
+/* ==========================================================================
+   1. RIGHT-RAIL SECTION SPY (dvinci.tech 35% viewport threshold + bottom snap)
+   ========================================================================== */
+function initSectionIndex() {
+  const links = [...document.querySelectorAll<HTMLAnchorElement>('[data-rail-link]')];
+  if (!links.length) return;
+
+  const sectionIds = links.map((l) => l.dataset.railLink!).filter(Boolean);
+  const sections = sectionIds
+    .map((id) => document.getElementById(id))
+    .filter((el): el is HTMLElement => Boolean(el));
+
+  let ticking = false;
+
+  const update = () => {
+    ticking = false;
+    const nearBottom =
+      window.scrollY + window.innerHeight >= document.documentElement.scrollHeight - 4;
+    let activeId = sectionIds[0];
+
+    if (nearBottom) {
+      activeId = sectionIds[sectionIds.length - 1];
+    } else {
+      const threshold = window.innerHeight * 0.35;
+      for (const sec of sections) {
+        if (sec.getBoundingClientRect().top <= threshold) {
+          activeId = sec.id;
+        }
+      }
+    }
+
+    links.forEach((l) => {
+      l.dataset.active = l.dataset.railLink === activeId ? 'true' : 'false';
+    });
+  };
+
+  const ac = new AbortController();
+  window.addEventListener(
+    'scroll',
+    () => {
+      if (!ticking) {
+        ticking = true;
+        requestAnimationFrame(update);
+      }
+    },
+    { passive: true, signal: ac.signal }
+  );
+  window.addEventListener('pagehide', () => ac.abort(), { once: true });
+  update();
+}
+
+/* ==========================================================================
+   3. COPY EMAIL BUTTONS
+   ========================================================================== */
+function initCopyEmail() {
+  document.querySelectorAll<HTMLButtonElement>('[data-copy-email]').forEach((btn) => {
+    btn.addEventListener('click', async () => {
+      const email = btn.dataset.copyEmail || '';
+      if (!email) return;
+      try {
+        await navigator.clipboard.writeText(email);
+      } catch {
+        const ta = document.createElement('textarea');
+        ta.value = email;
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.select();
+        document.execCommand('copy');
+        ta.remove();
+      }
+
+      const copyIcon = btn.querySelector('.copy-icon');
+      const checkIcon = btn.querySelector('.check-icon');
+      const label = btn.querySelector('.copy-label');
+      if (label && !btn.dataset.origLabel) {
+        btn.dataset.origLabel = label.textContent || 'Copy Email';
+      }
+      copyIcon?.classList.add('hidden');
+      checkIcon?.classList.remove('hidden');
+      if (label) label.textContent = 'Copied!';
+
+      window.setTimeout(() => {
+        copyIcon?.classList.remove('hidden');
+        checkIcon?.classList.add('hidden');
+        if (label) label.textContent = btn.dataset.origLabel || 'Copy Email';
+      }, 2000);
+    });
+  });
+}
+
+/* ==========================================================================
+   4. EXPERIENCE ACCORDION + PROJECTS "SHOW MORE" + CONTACT FORM TOGGLE
+   ========================================================================== */
+function initAccordions() {
+  // Experience rows
+  document.querySelectorAll<HTMLButtonElement>('[data-exp-toggle]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const id = btn.dataset.expToggle;
+      const panel = document.getElementById(`exp-panel-${id}`);
+      const chevron = btn.querySelector('[data-exp-chevron]');
+      if (!panel) return;
+      const next = panel.dataset.open !== 'true';
+      panel.dataset.open = String(next);
+      btn.setAttribute('aria-expanded', String(next));
+      chevron?.classList.toggle('rotate-180', next);
+    });
+  });
+
+  // Projects Show More curtain
+  const showBtn = document.getElementById('projects-show-more');
+  const extraGrid = document.getElementById('projects-extra-grid');
+  const veil = document.getElementById('projects-fade-veil');
+  const toggleRow = document.getElementById('projects-toggle-row');
+  const labelEl = document.getElementById('projects-show-more-label');
+  const iconEl = document.getElementById('projects-show-more-icon');
+
+  if (showBtn && extraGrid && veil && toggleRow && labelEl && iconEl) {
+    const initialLabel = labelEl.textContent || 'Show more projects';
+    let expanded = false;
+    showBtn.addEventListener('click', () => {
+      expanded = !expanded;
+      showBtn.setAttribute('aria-expanded', String(expanded));
+      if (expanded) {
+        extraGrid.style.maxHeight = `${extraGrid.scrollHeight + 48}px`;
+        veil.style.opacity = '0';
+        toggleRow.classList.remove('-mt-12');
+        toggleRow.classList.add('mt-4');
+        labelEl.textContent = 'Show fewer projects';
+        iconEl.classList.add('rotate-180');
+        iconEl.classList.remove('animate-nudge');
+      } else {
+        extraGrid.style.maxHeight = '120px';
+        veil.style.opacity = '1';
+        toggleRow.classList.add('-mt-12');
+        toggleRow.classList.remove('mt-4');
+        labelEl.textContent = initialLabel;
+        iconEl.classList.remove('rotate-180');
+        iconEl.classList.add('animate-nudge');
+      }
+    });
+  }
+
+  // Contact form toggle
+  const cfToggle = document.getElementById('toggle-contact-form');
+  const cfPanel = document.getElementById('contact-form-panel');
+  const cfChevron = document.getElementById('contact-form-chevron');
+  if (cfToggle && cfPanel) {
+    cfToggle.addEventListener('click', () => {
+      const next = cfPanel.dataset.open !== 'true';
+      cfPanel.dataset.open = String(next);
+      cfToggle.setAttribute('aria-expanded', String(next));
+      cfChevron?.classList.toggle('rotate-180', next);
+      if (next) {
+        window.setTimeout(() => document.getElementById('cf-name')?.focus(), 220);
+      }
+    });
+  }
+}
+
+/* ==========================================================================
+   5. INTERACTIVE CASE-STUDY DRAWERS (EMEBET 4-WAY RBAC + HUKM 7-STEP RAG)
+   ========================================================================== */
+function initProjectDrawers() {
+  const backdrop = document.getElementById('drawer-backdrop');
+  const closeBtn = document.getElementById('drawer-close');
+  const backToPaletteBtn = document.getElementById('drawer-back-to-palette');
+  const kickerEl = document.getElementById('drawer-kicker');
+  const titleEl = document.getElementById('drawer-title');
+  const emebetPanel = document.getElementById('drawer-panel-emebet');
+  const intakePanel = document.getElementById('drawer-panel-hiring-intake');
+  const hukmPanel = document.getElementById('drawer-panel-hukm');
+  if (!backdrop || !closeBtn || !kickerEl || !titleEl || !emebetPanel || !intakePanel || !hukmPanel) return;
+
+  let lastTrigger: HTMLElement | null = null;
+  let openedFromPalette = false;
+
+  const TAB_ACTIVE =
+    'cursor-pointer rounded-[8px] border border-border border-b-2 border-b-amber-400 bg-white/[0.08] px-3 py-1.5 text-xs font-medium text-foreground';
+  const TAB_IDLE =
+    'cursor-pointer rounded-[8px] border border-border bg-secondary/40 px-3 py-1.5 text-xs font-medium text-muted-foreground hover:text-foreground';
+
+  const closeDrawer = (restorePalette = false) => {
+    backdrop.hidden = true;
+    const returnToPalette = restorePalette && openedFromPalette;
+    openedFromPalette = false;
+    if (backToPaletteBtn) backToPaletteBtn.hidden = true;
+
+    if (returnToPalette) {
+      window.dispatchEvent(new CustomEvent('portfolio:open-palette'));
+      return;
+    }
+
+    document.body.style.overflow = '';
+    lastTrigger?.focus();
+    lastTrigger = null;
+  };
+
+  const setPanelStep = (panel: HTMLElement, showTech: boolean) => {
+    const overview = panel.querySelector<HTMLElement>('[data-drawer-overview]');
+    const tech = panel.querySelector<HTMLElement>('[data-drawer-tech]');
+    if (overview) overview.hidden = showTech;
+    if (tech) tech.hidden = !showTech;
+    const scroller = backdrop.querySelector<HTMLElement>('.overflow-y-auto');
+    if (scroller) scroller.scrollTop = 0;
+  };
+
+  [emebetPanel, intakePanel, hukmPanel].forEach((panel) => {
+    panel.querySelector<HTMLButtonElement>('[data-open-tech]')?.addEventListener('click', () => {
+      setPanelStep(panel, true);
+    });
+    panel.querySelector<HTMLButtonElement>('[data-back-overview]')?.addEventListener('click', () => {
+      setPanelStep(panel, false);
+    });
+  });
+
+  const openDrawer = (which: string, trigger?: HTMLElement | null) => {
+    window.dispatchEvent(new CustomEvent('portfolio:close-popover'));
+    const paletteBackdrop = document.getElementById('palette-backdrop');
+    openedFromPalette = Boolean(paletteBackdrop && !paletteBackdrop.hidden);
+    if (openedFromPalette && paletteBackdrop) {
+      paletteBackdrop.hidden = true;
+    }
+    if (backToPaletteBtn) backToPaletteBtn.hidden = !openedFromPalette;
+
+    lastTrigger = trigger || (document.activeElement as HTMLElement | null);
+    emebetPanel.hidden = which !== 'emebet';
+    intakePanel.hidden = which !== 'hiring-intake';
+    hukmPanel.hidden = which !== 'hukm';
+
+    [emebetPanel, intakePanel, hukmPanel].forEach((panel) => setPanelStep(panel, false));
+
+    if (which === 'emebet') {
+      kickerEl.textContent = 'PROJECT 01 · LEARNING PLATFORM';
+      titleEl.textContent = 'Emebet Academy';
+    } else if (which === 'hiring-intake') {
+      kickerEl.textContent = 'PROJECT 02 · HIRING TOOL';
+      titleEl.textContent = 'Hiring Intake';
+    } else {
+      kickerEl.textContent = 'PROJECT 03 · LEGAL ASSISTANT';
+      titleEl.textContent = 'HUKM';
+    }
+
+    backdrop.hidden = false;
+    document.body.style.overflow = 'hidden';
+    if (openedFromPalette && backToPaletteBtn) backToPaletteBtn.focus();
+    else closeBtn.focus();
+  };
+
+  document.querySelectorAll<HTMLElement>('[data-open-drawer]').forEach((el) => {
+    el.addEventListener('click', (e) => {
+      if ((e.target as HTMLElement | null)?.closest('[data-slide-seg]')) return;
+      const target = el.dataset.openDrawer;
+      if (target) openDrawer(target, el);
+    });
+    if (el.tagName !== 'BUTTON' && el.tagName !== 'A') {
+      el.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter' || e.key === ' ') {
+          if ((e.target as HTMLElement | null)?.closest('[data-slide-seg]')) return;
+          e.preventDefault();
+          const target = el.dataset.openDrawer;
+          if (target) openDrawer(target, el);
+        }
+      });
+    }
+  });
+
+  window.addEventListener('portfolio:open-drawer', (ev) => {
+    const detail = (ev as CustomEvent<{ id?: string }>).detail;
+    if (detail?.id) openDrawer(detail.id);
+  });
+
+  backToPaletteBtn?.addEventListener('click', () => closeDrawer(true));
+  closeBtn.addEventListener('click', () => closeDrawer(false));
+  backdrop.addEventListener('click', (e) => {
+    if (e.target === backdrop) closeDrawer(false);
+  });
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && !backdrop.hidden) closeDrawer(openedFromPalette);
+  });
+
+  /* --- Emebet Academy Tabs --- */
+  const tabs = document.querySelectorAll<HTMLButtonElement>('[data-emebet-tab]');
+  const panes = document.querySelectorAll<HTMLElement>('[data-emebet-pane]');
+  tabs.forEach((tab) => {
+    tab.addEventListener('click', () => {
+      const id = tab.dataset.emebetTab;
+      tabs.forEach((t) => {
+        const active = t.dataset.emebetTab === id;
+        t.setAttribute('aria-selected', String(active));
+        t.className = active ? `emebet-tab ${TAB_ACTIVE}` : `emebet-tab ${TAB_IDLE}`;
+      });
+      panes.forEach((p) => {
+        p.hidden = p.dataset.emebetPane !== id;
+      });
+    });
+  });
+
+  /* --- Emebet Academy 4-Way RBAC Diff Explorer --- */
+  type RoleKey = 'instructor' | 'student' | 'admin';
+  const ROLE_DEFAULTS: Record<RoleKey, Record<string, boolean>> = {
+    instructor: { 'Extra quiz retries': true, 'Issue certificates': true, 'Approve payouts': false },
+    student: { 'Extra quiz retries': false, 'Issue certificates': false, 'Approve payouts': false },
+    admin: { 'Extra quiz retries': true, 'Issue certificates': true, 'Approve payouts': true }
+  };
+  const CAPS = [
+    { key: 'Extra quiz retries', desc: 'Allow a student to retake a quiz beyond the normal limit' },
+    { key: 'Issue certificates', desc: 'Publish a verifiable completion certificate for a student' },
+    { key: 'Approve payouts', desc: 'Approve revenue payments for instructors' }
+  ];
+
+  let role: RoleKey = 'instructor';
+  let version = 3;
+  let grants: Record<string, boolean> = {};
+  let denies: Record<string, boolean> = {};
+
+  const rowsHost = document.getElementById('rbac-rows');
+  const keyBadge = document.getElementById('rbac-redis-key');
+  const logLine = document.getElementById('rbac-redis-log');
+  const roleBtns = document.querySelectorAll<HTMLButtonElement>('[data-rbac-role]');
+  const resetBtn = document.getElementById('rbac-reset');
+
+  const renderRbac = (reason?: string) => {
+    if (!rowsHost) return;
+    rowsHost.textContent = '';
+
+    CAPS.forEach((cap) => {
+      const def = ROLE_DEFAULTS[role][cap.key];
+      const grant = !!grants[cap.key];
+      const deny = !!denies[cap.key];
+      const effective = !deny && (def || grant);
+
+      const card = document.createElement('div');
+      card.className = 'rounded-xl border border-border bg-card p-3 space-y-2';
+
+      const top = document.createElement('div');
+      top.className = 'flex flex-wrap items-center justify-between gap-2';
+
+      const info = document.createElement('div');
+      const code = document.createElement('div');
+      code.className = 'font-mono text-xs font-semibold text-foreground';
+      code.textContent = cap.key;
+      const sub = document.createElement('div');
+      sub.className = 'text-[11px] text-muted-foreground';
+      sub.textContent = cap.desc;
+      info.append(code, sub);
+
+      const badge = document.createElement('span');
+      badge.className = effective
+        ? 'rounded-full bg-emerald-500/15 px-2.5 py-0.5 font-mono text-[11px] font-semibold text-emerald-500'
+        : 'rounded-full bg-rose-500/15 px-2.5 py-0.5 font-mono text-[11px] font-semibold text-rose-500';
+      badge.textContent = effective ? 'ALLOWED' : deny ? 'BLOCKED' : 'OFF';
+
+      top.append(info, badge);
+
+      const controls = document.createElement('div');
+      controls.className = 'grid grid-cols-3 gap-1.5 text-[11px] font-mono';
+
+      const defPill = document.createElement('div');
+      defPill.className =
+        'flex items-center justify-center rounded-md border border-border bg-secondary/40 px-2 py-1.5 text-muted-foreground';
+      defPill.textContent = `Default: ${def ? 'On' : 'Off'}`;
+
+      const grantBtn = document.createElement('button');
+      grantBtn.type = 'button';
+      grantBtn.className = grant
+        ? 'cursor-pointer rounded-md border border-emerald-500/50 bg-emerald-500/15 px-2 py-1.5 font-medium text-emerald-500'
+        : 'cursor-pointer rounded-md border border-border bg-background px-2 py-1.5 text-muted-foreground hover:bg-accent';
+      grantBtn.textContent = grant ? 'Extra Allow: On' : 'Extra Allow: Off';
+      grantBtn.addEventListener('click', () => {
+        grants[cap.key] = !grants[cap.key];
+        version++;
+        renderRbac(`Updated to v${version} — extra permission toggled`);
+      });
+
+      const denyBtn = document.createElement('button');
+      denyBtn.type = 'button';
+      denyBtn.className = deny
+        ? 'cursor-pointer rounded-md border border-rose-500/60 bg-rose-500/15 px-2 py-1.5 font-medium text-rose-500'
+        : 'cursor-pointer rounded-md border border-border bg-background px-2 py-1.5 text-muted-foreground hover:bg-accent';
+      denyBtn.textContent = deny ? 'Block: On' : 'Block: Off';
+      denyBtn.addEventListener('click', () => {
+        denies[cap.key] = !denies[cap.key];
+        version++;
+        renderRbac(`Updated to v${version} — blocking always wins`);
+      });
+
+      controls.append(defPill, grantBtn, denyBtn);
+      card.append(top, controls);
+      rowsHost.appendChild(card);
+    });
+
+    if (keyBadge) keyBadge.textContent = `Version ${version}`;
+    if (logLine && reason) logLine.textContent = reason;
+  };
+
+  roleBtns.forEach((b) => {
+    b.addEventListener('click', () => {
+      role = (b.dataset.rbacRole as RoleKey) || 'instructor';
+      grants = {};
+      denies = {};
+      version++;
+      roleBtns.forEach((rb) => {
+        const active = rb.dataset.rbacRole === role;
+        rb.className = active
+          ? 'rbac-role-btn cursor-pointer rounded-md border border-border border-b-2 border-b-amber-400 bg-white/[0.08] px-2.5 py-1 text-xs font-medium text-foreground'
+          : 'rbac-role-btn cursor-pointer rounded-md border border-border bg-secondary/40 px-2.5 py-1 text-xs font-medium text-muted-foreground';
+      });
+      renderRbac(`Switched to ${role} · cache refreshed to v${version}`);
+    });
+  });
+
+  resetBtn?.addEventListener('click', () => {
+    grants = {};
+    denies = {};
+    version = 3;
+    if (logLine) logLine.textContent = 'Pick a role or toggle an override to see who gets access.';
+    renderRbac();
+  });
+
+  renderRbac();
+
+  /* --- Enterprise Hiring Intake Tabs + Synthetic Formula v2.0 Sandbox --- */
+  const intakeTabs = document.querySelectorAll<HTMLButtonElement>('[data-intake-tab]');
+  const intakePanes = document.querySelectorAll<HTMLElement>('[data-intake-pane]');
+  intakeTabs.forEach((tab) => {
+    tab.addEventListener('click', () => {
+      const id = tab.dataset.intakeTab;
+      intakeTabs.forEach((t) => {
+        const active = t.dataset.intakeTab === id;
+        t.setAttribute('aria-selected', String(active));
+        t.className = active ? `intake-tab ${TAB_ACTIVE}` : `intake-tab ${TAB_IDLE}`;
+      });
+      intakePanes.forEach((p) => {
+        p.hidden = p.dataset.intakePane !== id;
+      });
+    });
+  });
+
+  const SAMPLE_PROFILES = [
+    { id: 'Profile A', role: 'Strong required skills, exact years', structured: 90, semantic: 66 },
+    { id: 'Profile B', role: 'Balanced credentials + domain fit', structured: 78, semantic: 88 },
+    { id: 'Profile C', role: 'Adjacent background, strong semantic match', structured: 62, semantic: 94 }
+  ];
+  const slider = document.getElementById('intake-weight-slider') as HTMLInputElement | null;
+  const wStructEl = document.getElementById('intake-w-struct');
+  const wSemEl = document.getElementById('intake-w-sem');
+  const rankHost = document.getElementById('intake-rank-rows');
+  const formulaReset = document.getElementById('intake-formula-reset');
+
+  const renderIntakeRanks = () => {
+    if (!slider || !rankHost) return;
+    const ws = Number(slider.value);
+    const wm = 100 - ws;
+    if (wStructEl) wStructEl.textContent = `${ws}%`;
+    if (wSemEl) wSemEl.textContent = `${wm}%`;
+
+    const ranked = SAMPLE_PROFILES
+      .map((p) => ({
+        ...p,
+        final: (p.structured * ws + p.semantic * wm) / 100
+      }))
+      .sort((a, b) => b.final - a.final || b.structured - a.structured);
+
+    rankHost.textContent = '';
+    ranked.forEach((p, idx) => {
+      const row = document.createElement('div');
+      row.className =
+        'flex items-center justify-between gap-2 rounded-[8px] border border-border bg-card px-3 py-2 text-xs';
+
+      const left = document.createElement('div');
+      left.className = 'min-w-0';
+      const title = document.createElement('div');
+      title.className = 'font-medium text-foreground';
+      title.textContent = `#${idx + 1} · ${p.id}`;
+      const sub = document.createElement('div');
+      sub.className = 'truncate text-[11px] text-muted-foreground';
+      sub.textContent = `${p.role} (${p.structured} skills / ${p.semantic} fit)`;
+      left.append(title, sub);
+
+      const score = document.createElement('span');
+      score.className =
+        idx === 0
+          ? 'shrink-0 rounded bg-amber-500/15 px-2 py-0.5 font-mono text-[11px] font-semibold text-amber-300 tabular-nums'
+          : 'shrink-0 rounded bg-secondary px-2 py-0.5 font-mono text-[11px] text-muted-foreground tabular-nums';
+      score.textContent = p.final.toFixed(1);
+
+      row.append(left, score);
+      rankHost.appendChild(row);
+    });
+  };
+
+  slider?.addEventListener('input', renderIntakeRanks);
+  formulaReset?.addEventListener('click', () => {
+    if (slider) slider.value = '75';
+    renderIntakeRanks();
+  });
+  renderIntakeRanks();
+
+  /* --- HUKM Slide Switcher + 7-Step RAG Pipeline --- */
+  const HUKM_SLIDES = [
+    { src: '/projects/hukm-slide2.png', caption: 'Bilingual Legal Resources (EN · አማ)' },
+    { src: '/projects/hukm-slide1.webp', caption: 'Ask a Legal Question in Plain Language' }
+  ];
+  const hukmImg = document.getElementById('hukm-drawer-img') as HTMLImageElement | null;
+  const hukmCap = document.getElementById('hukm-drawer-caption');
+  const hukmSlideBtns = document.querySelectorAll<HTMLButtonElement>('[data-hukm-slide]');
+
+  hukmSlideBtns.forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const idx = Number(btn.dataset.hukmSlide || 0);
+      const slide = HUKM_SLIDES[idx] || HUKM_SLIDES[0];
+      if (hukmImg) hukmImg.src = slide.src;
+      if (hukmCap) hukmCap.textContent = slide.caption;
+      hukmSlideBtns.forEach((sb, i) => {
+        sb.className =
+          i === idx
+            ? 'hukm-slide-btn cursor-pointer rounded-[6px] border border-border border-b-2 border-b-amber-400 bg-white/[0.08] px-2.5 py-1 text-xs font-medium text-foreground'
+            : 'hukm-slide-btn cursor-pointer rounded-[6px] border border-border bg-secondary px-2.5 py-1 text-xs font-medium text-muted-foreground';
+      });
+    });
+  });
+
+  const RAG_STEPS = [
+    { n: '01', label: 'Question', title: 'Read the Situation', detail: 'Accepts a plain-language legal scenario, removes personal details, and protects against spam.' },
+    { n: '02', label: 'Understand', title: 'Grasp the Meaning', detail: 'Turns the question into a searchable meaning so similar legal terms are matched accurately.' },
+    { n: '03', label: 'Search', title: 'Search the Law', detail: 'Finds the most relevant articles inside Ethiopia’s Criminal Code.' },
+    { n: '04', label: 'Filter', title: 'Pick the Best Articles', detail: 'Removes duplicates and selects the clearest, most relevant laws to reference.' },
+    { n: '05', label: 'Analyze', title: 'Structured Reasoning', detail: 'Breaks down what happened, possible defenses, and relevant penalties step by step.' },
+    { n: '06', label: 'Cite', title: 'Cite Real Sources', detail: 'Links every statement back to the exact Criminal Code article with a confidence rating.' },
+    { n: '07', label: 'Follow-Up', title: 'Continue the Chat', detail: 'Lets you ask follow-up questions while keeping track of the laws already found.' }
+  ];
+
+  const rail = document.getElementById('hukm-steps-rail');
+  const detail = document.getElementById('hukm-step-detail');
+  let activeStep = 0;
+
+  const renderRag = () => {
+    if (!rail || !detail) return;
+    rail.textContent = '';
+    RAG_STEPS.forEach((s, i) => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className =
+        i === activeStep
+          ? 'cursor-pointer rounded-[8px] border border-border border-b-2 border-b-amber-400 bg-white/[0.08] py-1.5 text-center font-mono text-[11px] font-semibold text-foreground'
+          : 'cursor-pointer rounded-[8px] border border-border bg-secondary/40 py-1.5 text-center font-mono text-[11px] text-muted-foreground hover:bg-accent hover:text-foreground';
+      b.textContent = s.n;
+      b.title = s.title;
+      b.addEventListener('click', () => {
+        activeStep = i;
+        renderRag();
+      });
+      rail.appendChild(b);
+    });
+
+    const cur = RAG_STEPS[activeStep];
+    detail.textContent = '';
+    const h = document.createElement('div');
+    h.className = 'font-semibold text-foreground';
+    h.textContent = `Step ${cur.n} · ${cur.title}`;
+    const p = document.createElement('p');
+    p.className = 'leading-relaxed text-muted-foreground';
+    p.textContent = cur.detail;
+    detail.append(h, p);
+  };
+  renderRag();
+}
+
+/* ==========================================================================
+   6. CONTACT FORM VALIDATION & SUBMISSION
+   ========================================================================== */
+function initContactForm() {
+  const form = document.getElementById('contact-form') as HTMLFormElement | null;
+  if (!form) return;
+
+  const endpoint = form.dataset.endpoint || '';
+  const fallbackEmail = form.dataset.fallbackEmail || 'samuelgirmakebenessa@gmail.com';
+  const nameIn = document.getElementById('cf-name') as HTMLInputElement;
+  const emailIn = document.getElementById('cf-email') as HTMLInputElement;
+  const msgIn = document.getElementById('cf-message') as HTMLTextAreaElement;
+  const submitBtn = document.getElementById('cf-submit') as HTMLButtonElement;
+  const statusEl = document.getElementById('cf-status') as HTMLElement;
+
+  const setErr = (input: HTMLElement, errId: string, msg: string) => {
+    const errEl = document.getElementById(errId);
+    if (!errEl) return;
+    if (msg) {
+      input.setAttribute('aria-invalid', 'true');
+      errEl.textContent = msg;
+      errEl.classList.remove('hidden');
+    } else {
+      input.removeAttribute('aria-invalid');
+      errEl.textContent = '';
+      errEl.classList.add('hidden');
+    }
+  };
+
+  form.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const hp = (form.querySelector('input[name="website"]') as HTMLInputElement | null)?.value;
+    if (hp) return;
+
+    const name = nameIn.value.trim();
+    const email = emailIn.value.trim();
+    const message = msgIn.value.trim();
+    const emailValid = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
+
+    setErr(nameIn, 'cf-name-err', name ? '' : 'Please enter your name.');
+    setErr(emailIn, 'cf-email-err', emailValid ? '' : 'Please enter a valid email address.');
+    setErr(msgIn, 'cf-message-err', message.length >= 4 ? '' : 'Please write a short message.');
+
+    if (!name || !emailValid || message.length < 4) {
+      statusEl.textContent = 'Please fix the highlighted fields.';
+      return;
+    }
+
+    const submitLabel = submitBtn.querySelector('.send-label');
+    submitBtn.disabled = true;
+    submitBtn.dataset.state = 'sending';
+    if (submitLabel) submitLabel.textContent = 'Sending…';
+    statusEl.textContent = '';
+
+    let sentOk = false;
+    try {
+      const res = await fetch(endpoint, {
+        method: 'POST',
+        body: JSON.stringify({
+          name,
+          email,
+          message,
+          timestamp: new Date().toISOString(),
+          source: window.location.href
+        })
+      });
+      if (!res.ok) throw new Error('Network error');
+      sentOk = true;
+      form.reset();
+      statusEl.textContent = 'Message sent! Thank you — Samuel will reply soon.';
+    } catch {
+      statusEl.textContent = '';
+      const span = document.createElement('span');
+      span.textContent = 'Could not submit online. Email directly: ';
+      const link = document.createElement('a');
+      link.href = `mailto:${fallbackEmail}?subject=${encodeURIComponent(`Portfolio inquiry from ${name}`)}&body=${encodeURIComponent(`${message}\n\nFrom: ${email}`)}`;
+      link.className = 'text-foreground underline decoration-white/30 underline-offset-4 hover:decoration-amber-400';
+      link.textContent = fallbackEmail;
+      statusEl.append(span, link);
+    } finally {
+      if (sentOk) {
+        submitBtn.dataset.state = 'sent';
+        if (submitLabel) submitLabel.textContent = 'Sent';
+        window.setTimeout(() => {
+          submitBtn.disabled = false;
+          submitBtn.dataset.state = 'idle';
+          if (submitLabel) submitLabel.textContent = 'Send Message';
+        }, 2200);
+      } else {
+        submitBtn.disabled = false;
+        submitBtn.dataset.state = 'idle';
+        if (submitLabel) submitLabel.textContent = 'Send Message';
+      }
+    }
+  });
+}
+
+/* Animate mailto / anchor send buttons on click (paper-plane flight) */
+function initSendButtonLinks() {
+  document.querySelectorAll<HTMLElement>('a[data-send-btn]').forEach((el) => {
+    el.addEventListener('click', () => {
+      if (el.dataset.state === 'sending') return;
+      el.dataset.state = 'sending';
+      window.setTimeout(() => {
+        el.dataset.state = 'sent';
+        window.setTimeout(() => {
+          el.dataset.state = 'idle';
+        }, 900);
+      }, 420);
+    });
+  });
+}
+
+/* ==========================================================================
+   7. BOTTOM-LEFT TOAST + ⌘K AI CONCIERGE PALETTE (XSS-SAFE DOM ONLY)
+   ========================================================================== */
+function initToastAndPalette() {
+  const toast = document.getElementById('launch-toast');
+  const toastDismiss = document.getElementById('launch-toast-dismiss');
+
+  if (toast) {
+    let dismissed = false;
+    try {
+      dismissed = sessionStorage.getItem('ai-toast-dismissed') === '1';
+    } catch (_) {}
+
+    if (!dismissed) {
+      window.setTimeout(() => {
+        toast.dataset.visible = 'true';
+      }, 900);
+    }
+
+    toastDismiss?.addEventListener('click', (e) => {
+      e.stopPropagation();
+      toast.dataset.closing = 'true';
+      toast.dataset.visible = 'false';
+      try {
+        sessionStorage.setItem('ai-toast-dismissed', '1');
+      } catch (_) {}
+    });
+  }
+
+  const backdrop = document.getElementById('palette-backdrop');
+  const closeBtn = document.getElementById('palette-close');
+  const form = document.getElementById('palette-form') as HTMLFormElement | null;
+  const input = document.getElementById('palette-input') as HTMLInputElement | null;
+  const sendBtn = document.getElementById('palette-send') as HTMLButtonElement | null;
+  const messagesEl = document.getElementById('palette-messages');
+  if (!backdrop || !closeBtn || !form || !input || !sendBtn || !messagesEl) return;
+
+  const history: Array<{ role: 'user' | 'assistant'; content: string }> = [];
+  let lastFocused: HTMLElement | null = null;
+  let busy = false;
+
+  const beamWrap = document.getElementById('palette-input-beam');
+  const openPalette = () => {
+    window.dispatchEvent(new CustomEvent('portfolio:close-popover'));
+    lastFocused = document.activeElement as HTMLElement | null;
+    backdrop.hidden = false;
+    document.body.style.overflow = 'hidden';
+    window.setTimeout(() => input.focus(), 40);
+  };
+
+  const closePalette = () => {
+    backdrop.hidden = true;
+    if (beamWrap) beamWrap.dataset.active = 'false';
+    document.body.style.overflow = '';
+    lastFocused?.focus();
+    lastFocused = null;
+  };
+
+  document.querySelectorAll('[data-open-palette]').forEach((el) => {
+    el.addEventListener('click', openPalette);
+  });
+  window.addEventListener('portfolio:open-palette', openPalette);
+  closeBtn.addEventListener('click', closePalette);
+  backdrop.addEventListener('click', (e) => {
+    if (e.target === backdrop) closePalette();
+  });
+
+  document.addEventListener('keydown', (e) => {
+    if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+      e.preventDefault();
+      if (backdrop.hidden) openPalette();
+      else closePalette();
+    } else if (e.key === 'Escape' && !backdrop.hidden) {
+      closePalette();
+    }
+  });
+
+  document.querySelectorAll<HTMLButtonElement>('[data-quick-jump]').forEach((b) => {
+    b.addEventListener('click', () => {
+      const target = b.dataset.quickJump;
+      closePalette();
+      if (target) document.querySelector(target)?.scrollIntoView({ behavior: 'smooth' });
+    });
+  });
+
+  const appendBubble = (role: 'user' | 'assistant', text: string) => {
+    const div = document.createElement('div');
+    div.className =
+      role === 'user'
+        ? 'ml-auto w-fit max-w-[85%] rounded-xl bg-primary px-3.5 py-2 text-xs leading-relaxed text-primary-foreground whitespace-pre-wrap'
+        : 'mr-auto w-fit max-w-[90%] rounded-xl border border-border bg-secondary/50 px-3.5 py-2.5 text-xs leading-relaxed text-foreground whitespace-pre-wrap';
+    div.textContent = text;
+    messagesEl.appendChild(div);
+    messagesEl.scrollTop = messagesEl.scrollHeight;
+    return div;
+  };
+
+  // Grounded offline fallback if running locally/without Vercel Edge API
+  const localFallbackAnswer = (q: string): string => {
+    const low = q.toLowerCase();
+    if (/alx|hack|inclusive|access|shadow|wcag|playwright/.test(low)) {
+      return 'Samuel placed Top 3 at the 2026 ALX Accessibility Hackathon with Team Pixel. His team built Inclusive Access, a lightweight plugin that adds 6 Ethiopian languages, voice controls, and keyboard accessibility to any website in two lines of code. Live: https://inclusive-access.onrender.com/site/';
+    }
+    if (/intake|hiring|rabbitmq|ollama|onnx|ats|ranking|formula/.test(low)) {
+      return 'Samuel co-built a private hiring tool that collects applications from email and job boards, reads resumes locally for privacy, and helps recruiters rank candidates fairly with transparent controls and overrides.';
+    }
+    if (/emebet|rbac|redis|vintage|diff|hls|intern|lms/.test(low)) {
+      return 'At Vintage Technologies PLC (Jul 2026 – Present), Samuel builds interfaces and permissions for Emebet Academy—a learning platform used by five types of users, featuring dashboards, live alerts, protected videos, and flexible per-user access controls.';
+    }
+    if (/qa|quick delivery|test/.test(low)) {
+      return 'Samuel handled manual testing for the Quick Delivery logistics app, running 76 test scenarios across the business portal and mobile apps to catch bugs before launch.';
+    }
+    if (/hukm|law|rag|pgvector/.test(low)) {
+      return 'HUKM (https://hukm-et.vercel.app/) is a bilingual legal assistant for the Ethiopian Criminal Code that breaks down scenarios and answers questions with citations to real law articles.';
+    }
+    if (/study|lens|fsrs/.test(low)) {
+      return 'StudyLens (https://study-lens-blue.vercel.app/) is a study workspace combining smart resource search, spaced-repetition flashcards, and progress charts.';
+    }
+    if (/contact|email|hire|phone|linkedin/.test(low)) {
+      return 'You can reach Samuel at samuelgirmakebenessa@gmail.com, +251 948 998 804, or https://linkedin.com/in/samuel-girma (Addis Ababa, Ethiopia).';
+    }
+    return 'Samuel Girma is a frontend and full-stack developer interning at Vintage Technologies PLC and a Top 3 finalist at the 2026 ALX Accessibility Hackathon. Ask me about his projects, experience, or how to reach him.';
+  };
+
+  const ask = async (question: string) => {
+    const trimmed = question.trim();
+    if (!trimmed || busy) return;
+    busy = true;
+    if (beamWrap) beamWrap.dataset.active = 'true';
+    sendBtn.disabled = true;
+    sendBtn.dataset.state = 'sending';
+    input.value = '';
+    document.getElementById('palette-starters')?.classList.add('hidden');
+
+    appendBubble('user', trimmed);
+    history.push({ role: 'user', content: trimmed });
+
+    // Lazy-load ThinkingOrb chunk only when user submits a question (keeps FCP bundle tiny)
+    const pending = document.createElement('div');
+    pending.className =
+      'mr-auto w-fit max-w-[90%] rounded-xl border border-border bg-secondary/50 px-3.5 py-2.5 text-xs leading-relaxed text-foreground whitespace-pre-wrap';
+    pending.setAttribute('role', 'status');
+    pending.setAttribute('aria-live', 'polite');
+
+    const thinkingRow = document.createElement('div');
+    thinkingRow.className = 'inline-flex items-center gap-2 text-muted-foreground';
+    const label = document.createElement('span');
+    label.textContent = 'Thinking…';
+    thinkingRow.append(label);
+    pending.appendChild(thinkingRow);
+    messagesEl.appendChild(pending);
+    messagesEl.scrollTop = messagesEl.scrollHeight;
+
+    const orbState: { stop: (() => void) | null; done: boolean } = {
+      stop: null,
+      done: false
+    };
+    import('./thinking-orb')
+      .then(({ mountThinkingOrb }) => {
+        if (orbState.done || !thinkingRow.isConnected) return;
+        const orb = mountThinkingOrb('searching', 20);
+        orbState.stop = orb.stop;
+        thinkingRow.prepend(orb.canvas);
+      })
+      .catch(() => {});
+
+    try {
+      const res = await fetch('/api/chat', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ messages: history.slice(-8) })
+      });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const data = await res.json();
+      const reply = typeof data?.content === 'string' && data.content.trim()
+        ? data.content.trim()
+        : localFallbackAnswer(trimmed);
+      orbState.done = true;
+      orbState.stop?.();
+      pending.textContent = reply;
+      history.push({ role: 'assistant', content: reply });
+    } catch {
+      const reply = localFallbackAnswer(trimmed);
+      orbState.done = true;
+      orbState.stop?.();
+      pending.textContent = reply;
+      history.push({ role: 'assistant', content: reply });
+    } finally {
+      orbState.done = true;
+      orbState.stop?.();
+      busy = false;
+      if (beamWrap) beamWrap.dataset.active = 'false';
+      sendBtn.disabled = false;
+      sendBtn.dataset.state = 'idle';
+      messagesEl.scrollTop = messagesEl.scrollHeight;
+    }
+  };
+
+  form.addEventListener('submit', (e) => {
+    e.preventDefault();
+    ask(input.value);
+  });
+
+  document.querySelectorAll<HTMLButtonElement>('[data-starter]').forEach((b) => {
+    b.addEventListener('click', () => {
+      if (b.dataset.starter) ask(b.dataset.starter);
+    });
+  });
+}
+
+function lazyInitFooterTopography() {
+  const footer = document.getElementById('footer-topography');
+  if (!footer) return;
+
+  const perf = getPerfProfile();
+  if (perf.isConstrained || perf.saveData) {
+    footer.dataset.fallback = 'true';
+    return;
+  }
+
+  let loaded = false;
+  const load = () => {
+    if (loaded) return;
+    loaded = true;
+    import('./topography')
+      .then(({ initFooterTopography }) => initFooterTopography())
+      .catch(() => {
+        footer.dataset.fallback = 'true';
+      });
+  };
+
+  if (!('IntersectionObserver' in window)) {
+    load();
+    return;
+  }
+
+  const io = new IntersectionObserver(
+    (entries) => {
+      if (entries.some((e) => e.isIntersecting)) {
+        io.disconnect();
+        load();
+      }
+    },
+    { rootMargin: '420px 0px' }
+  );
+  io.observe(footer);
+  window.addEventListener('pagehide', () => io.disconnect(), { once: true });
+}
+
+document.addEventListener('DOMContentLoaded', () => {
+  applyPerfDataset();
+  initSectionIndex();
+  initCopyEmail();
+  initAccordions();
+  initProjectDrawers();
+  initContactForm();
+  initSendButtonLinks();
+  initToastAndPalette();
+  initSocialPopover();
+  initSkillsTracer();
+  initMagnetButtons();
+  initDynamicCards();
+  initCountUps();
+  initHeatmapTooltips();
+  initFlickeringGrids();
+  initHalftoneFields();
+  lazyInitFooterTopography();
+  initScrollZigZag();
+});

@@ -1,0 +1,151 @@
+---
+import profile from '../data/profile.json';
+---
+
+<section id="work" class="flex flex-col gap-3">
+  <h2 class="blur-fade text-xl font-semibold tracking-[-0.015em] text-foreground" style="--delay: 140ms;">
+    Experience
+  </h2>
+
+  <div class="flex flex-col divide-y divide-border">
+    {profile.experience.map((job, idx) => (
+      <div
+        data-exp-id={job.id}
+        class="blur-fade px-2 sm:px-3 py-4 first:pt-2"
+        style={`--delay: ${170 + idx * 45}ms;`}
+      >
+        <div class="group relative flex min-h-11 items-start gap-3.5 rounded-lg p-1.5 -m-1.5 transition-colors hover:bg-white/[0.03]">
+          <button
+            type="button"
+            data-exp-toggle={job.id}
+            aria-expanded={job.defaultOpen ? 'true' : 'false'}
+            aria-controls={`exp-panel-${job.id}`}
+            aria-label={`Toggle ${job.company} details`}
+            class="absolute inset-0 z-0 cursor-pointer rounded-lg"
+          />
+
+          <div class="pointer-events-none shrink-0 size-10 rounded-[10px] border border-border bg-card p-0.5">
+            <div
+              class="size-full rounded-[7px] flex items-center justify-center overflow-hidden p-1"
+              style={`background-color: ${job.logoBg};`}
+            >
+              <img
+                src={job.logo}
+                alt={`${job.company} logo`}
+                width="32"
+                height="32"
+                loading="lazy"
+                decoding="async"
+                class="size-full object-contain"
+              />
+            </div>
+          </div>
+
+          <div class="pointer-events-none min-w-0 flex-1">
+            <div class="flex flex-wrap items-center gap-2">
+              {job.url ? (
+                <a
+                  href={job.url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  class="pointer-events-auto relative z-10 text-base font-semibold leading-snug text-foreground hover:underline underline-offset-3"
+                >
+                  {job.company}
+                </a>
+              ) : (
+                <span class="text-base font-semibold leading-snug text-foreground">
+                  {job.company}
+                </span>
+              )}
+
+              {job.badge && job.badge.tone === 'ongoing' && (
+                <span
+                  class="inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-[11px] font-medium leading-none"
+                  style="background-color: var(--ongoing-bg); color: var(--ongoing-fg);"
+                >
+                  <span
+                    class="size-1.5 rounded-full"
+                    style="background-color: var(--ongoing-dot);"
+                    aria-hidden="true"
+                  />
+                  {job.badge.label}
+                </span>
+              )}
+
+              {job.badge && job.badge.tone === 'neutral' && (
+                <span class="inline-flex items-center rounded-full bg-secondary px-2 py-0.5 text-[11px] font-medium leading-none text-muted-foreground">
+                  {job.badge.label}
+                </span>
+              )}
+            </div>
+
+            <p class="mt-0.5 text-sm leading-snug text-muted-foreground">
+              {job.role}
+            </p>
+
+            <div class="mt-1.5 inline-flex items-center gap-1.5 font-mono text-[11px] uppercase tracking-wider tabular-nums text-muted-foreground">
+              <span>{job.period}</span>
+              <svg
+                class={`size-3.5 text-muted-foreground/80 transition-transform duration-300 ${job.defaultOpen ? 'rotate-180' : ''}`}
+                data-exp-chevron
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                aria-hidden="true"
+              >
+                <path d="m6 9 6 6 6-6" />
+              </svg>
+            </div>
+          </div>
+        </div>
+
+        <div
+          id={`exp-panel-${job.id}`}
+          class="exp-accordion"
+          data-open={job.defaultOpen ? 'true' : 'false'}
+        >
+          <div>
+            <div class="pl-0 sm:pl-[54px] pt-3 space-y-3">
+              <ul class="space-y-2 text-sm leading-[1.7] text-muted-foreground">
+                {job.bullets.map((b) => (
+                  <li class="flex items-start gap-2.5">
+                    <span class="mt-[10px] size-1 shrink-0 bg-white/40" aria-hidden="true" />
+                    <span>{b}</span>
+                  </li>
+                ))}
+              </ul>
+
+              {job.topics?.length > 0 && (
+                <p class="font-mono text-[11px] uppercase tracking-wide text-muted-foreground pt-0.5">
+                  {job.topics.join(' · ')}
+                </p>
+              )}
+
+              {job.tech?.length > 0 && (
+                <div class="flex flex-wrap gap-1.5">
+                  {job.tech.map((t) => (
+                    <span class="inline-flex h-6 items-center gap-1.5 rounded-[6px] border border-border bg-card px-2 text-xs font-medium text-muted-foreground">
+                      <img
+                        src={t.icon}
+                        alt=""
+                        width="13"
+                        height="13"
+                        loading="lazy"
+                        decoding="async"
+                        class={`size-3.5 object-contain ${t.mono ? 'icon-white-src' : ''}`}
+                      />
+                      <span>{t.name}</span>
+                    </span>
+                  ))}
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+      </div>
+    ))}
+  </div>
+</section>

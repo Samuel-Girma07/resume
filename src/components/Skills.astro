@@ -1,0 +1,209 @@
+---
+import profile from '../data/profile.json';
+import gh from '../data/github-activity.json';
+import ghRepos from '../data/github-repos.json';
+
+type EvidenceKind = 'drawer' | 'project' | 'extra-project' | 'experience' | 'achievement' | 'github' | 'education';
+
+interface EvidenceRef {
+  kind: EvidenceKind;
+  target: string;
+  label: string;
+  context: string;
+}
+
+// Normalize matching strictly against factual records in profile.json & github-repos.json
+const ALIASES: Record<string, string[]> = {
+  'Next.js': ['next.js', 'next.js 14', 'next.js 15'],
+  'NestJS': ['nestjs', 'nestjs 10', 'nestjs 11'],
+  'WCAG 2.2 AA / QA': ['wcag 2.2 aa', 'manual & functional qa', 'rbac testing', 'mobile otp'],
+  'TypeScript': ['typescript'],
+  'JavaScript': ['javascript'],
+  'React': ['react'],
+  'Tailwind CSS': ['tailwind css'],
+  'Web Components': ['web components', 'shadow dom'],
+  'shadcn/ui': ['shadcn/ui'],
+  'Zustand': ['zustand'],
+  'TanStack Query': ['tanstack query'],
+  'Recharts': ['recharts'],
+  'Node.js': ['node.js'],
+  'Express.js': ['express.js'],
+  'Socket.IO': ['socket.io'],
+  'PostgreSQL': ['postgresql'],
+  'TypeORM': ['typeorm'],
+  'Prisma': ['prisma'],
+  'Redis': ['redis'],
+  'Supabase': ['supabase'],
+  'pgvector': ['pgvector'],
+  'Playwright': ['playwright'],
+  'Docker': ['docker'],
+  'Python': ['python'],
+  'PHP': ['php'],
+  'Kotlin': ['kotlin']
+};
+
+const matchesAny = (haystack: string[], terms: string[]) =>
+  haystack.some((h) => {
+    const low = h.toLowerCase();
+    return terms.some((t) => low === t || low.includes(t));
+  });
+
+const evidenceBySkill: Record<string, EvidenceRef[]> = {};
+
+for (const skill of profile.skills) {
+  const refs: EvidenceRef[] = [];
+  const terms = ALIASES[skill.name] || [skill.name.toLowerCase()];
+
+  // 1. Projects (drawer items open interactive schematic directly)
+  for (const proj of profile.projects) {
+    const repoMatch = ghRepos.repos.find((r) =>
+      proj.githubUrl?.toLowerCase().includes(r.name.toLowerCase())
+    );
+    const pool = [...proj.stack, ...(repoMatch?.tech || [])];
+    if (matchesAny(pool, terms)) {
+      refs.push({
+        kind: proj.interactiveDrawer
+          ? 'drawer'
+          : proj.featured
+            ? 'project'
+            : 'extra-project',
+        target: proj.interactiveDrawer || proj.id,
+        label: proj.name,
+        context: proj.interactiveDrawer
+          ? proj.interactiveDrawer === 'emebet'
+            ? 'Open Diff'
+            : proj.interactiveDrawer === 'hiring-intake'
+              ? 'Architecture'
+              : 'Open RAG'
+          : proj.featured
+            ? 'Project'
+            : 'More'
+      });
+    }
+  }
+
+  // 2. Experience entries
+  for (const exp of profile.experience) {
+    const pool = [
+      ...exp.tech.map((t) => t.name),
+      ...exp.topics,
+      ...(skill.name === 'Figma' ? ['figma'] : [])
+    ];
+    const bulletMatch =
+      skill.name === 'Figma' && exp.bullets.some((b) => b.toLowerCase().includes('figma'));
+    if (matchesAny(pool, terms) || bulletMatch) {
+      refs.push({
+        kind: 'experience',
+        target: exp.id,
+        label: exp.company,
+        context: 'Role'
+      });
+    }
+  }
+
+  // 3. Achievements
+  for (const ach of profile.achievements) {
+    if (matchesAny(ach.tags, terms)) {
+      refs.push({
+        kind: 'achievement',
+        target: ach.id,
+        label: ach.title,
+        context: ach.year
+      });
+    }
+  }
+
+  // 4. Special truthful grounding for tooling / core CS languages not listed on a project card
+  if (skill.name === 'Git') {
+    refs.push({
+      kind: 'github',
+      target: 'github-activity',
+      label: `@${gh.username}`,
+      context: `${gh.total} contribs`
+    });
+  }
+
+  if (refs.length === 0 && (skill.name === 'Java' || skill.name === 'C++')) {
+    refs.push({
+      kind: 'education',
+      target: 'education',
+      label: profile.education[0].institution,
+      context: 'CS Coursework'
+    });
+  }
+
+  evidenceBySkill[skill.name] = refs;
+}
+
+const serializedEvidence = JSON.stringify(evidenceBySkill).replace(/</g, '\\u003c');
+---
+
+<section id="skills" class="flex flex-col gap-3">
+  <h2 class="blur-fade text-xl font-semibold tracking-[-0.015em] text-foreground" style="--delay: 300ms;">
+    Skills
+  </h2>
+
+  <!-- Interactive Skill Pills -->
+  <div id="skill-grid" class="blur-fade flex flex-wrap gap-1.5" style="--delay: 315ms;" data-has-selection="false">
+    {profile.skills.map((skill) => (
+      <button
+        type="button"
+        data-skill-pill={skill.name}
+        data-skill-icon={skill.icon}
+        data-skill-mono={skill.mono ? 'white' : skill.monoDark ? 'dark' : ''}
+        data-skill-count={evidenceBySkill[skill.name]?.length ?? 0}
+        aria-pressed="false"
+        class="skill-pill inline-flex h-[31px] cursor-pointer items-center gap-1.5 rounded-[6px] border border-white/[0.12] bg-transparent px-2.5 text-[12.5px] font-medium text-foreground transition-[opacity,background-color,border-color,transform] duration-200 hover:bg-accent active:scale-[0.98]"
+      >
+        <img
+          src={skill.icon}
+          alt=""
+          width="15"
+          height="15"
+          loading="lazy"
+          decoding="async"
+          class={`size-[15px] shrink-0 object-contain ${skill.mono ? 'icon-white-src' : ''} ${skill.monoDark ? 'icon-dark-src' : ''}`}
+        />
+        <span>{skill.name}</span>
+      </button>
+    ))}
+  </div>
+
+  <!-- Inline Skill-to-Evidence Tracer Strip (expands smoothly on click, zero bloat) -->
+  <div id="skill-evidence-panel" class="exp-accordion no-print" data-open="false">
+    <div>
+      <div class="mt-1 rounded-[12px] border border-border bg-card p-3 sm:p-3.5">
+        <div class="flex items-center justify-between gap-2">
+          <div class="flex min-w-0 items-center gap-2">
+            <span class="inline-flex size-5 shrink-0 items-center justify-center rounded border border-border bg-background p-0.5">
+              <img
+                id="skill-evidence-icon"
+                alt=""
+                width="14"
+                height="14"
+                class="hidden size-3.5 object-contain"
+              />
+            </span>
+            <span id="skill-evidence-title" class="truncate text-xs font-semibold text-foreground"></span>
+            <span id="skill-evidence-count" class="shrink-0 font-mono text-[11px] text-muted-foreground tabular-nums"></span>
+          </div>
+
+          <button
+            type="button"
+            id="skill-evidence-clear"
+            aria-label="Clear selected skill"
+            class="inline-flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
+          >
+            <svg class="size-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M18 6 6 18" /><path d="m6 6 12 12" />
+            </svg>
+          </button>
+        </div>
+
+        <div id="skill-evidence-links" class="mt-2.5 flex flex-wrap gap-1.5" aria-live="polite"></div>
+      </div>
+    </div>
+  </div>
+
+  <script type="application/json" id="skill-evidence-data" set:html={serializedEvidence} />
+</section>

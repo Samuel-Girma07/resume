@@ -1,0 +1,65 @@
+---
+import profile from '../data/profile.json';
+const { contact } = profile.owner;
+---
+
+<footer
+  id="footer-topography"
+  class="no-print relative z-10 mt-6 h-[220px] w-full overflow-hidden sm:h-[290px] lg:h-[320px] select-none"
+>
+  <!-- Exact docking anchor where the scroll-driven zig-zag dot lands and fires a 3D contour pulse -->
+  <div
+    id="terrain-dock-anchor"
+    aria-hidden="true"
+    class="pointer-events-none absolute left-1/2 top-[30%] z-20 -translate-x-1/2 -translate-y-1/2 flex items-center justify-center"
+  >
+    <span class="dock-ring size-4 rounded-full border border-foreground/0 transition-all duration-700" />
+  </div>
+
+  <!-- WebGL2 White Monochrome Topography Canvas (softly faded in from top edge) -->
+  <div
+    class="pointer-events-none absolute inset-0"
+    style="mask-image: linear-gradient(to bottom, transparent 0%, rgba(0,0,0,0.65) 18%, black 42%, black 100%); -webkit-mask-image: linear-gradient(to bottom, transparent 0%, rgba(0,0,0,0.65) 18%, black 42%, black 100%);"
+    aria-hidden="true"
+  >
+    <canvas id="footer-topography-canvas" class="block size-full" />
+  </div>
+
+  <!-- Crisp SVG contour fallback when WebGL2 is unavailable -->
+  <svg
+    class="topo-fallback pointer-events-none absolute inset-0 hidden size-full opacity-30"
+    viewBox="0 0 1200 320"
+    preserveAspectRatio="none"
+    aria-hidden="true"
+  >
+    <path d="M0 210 Q 220 140 420 190 T 820 155 T 1200 205" fill="none" stroke="currentColor" stroke-width="1" />
+    <path d="M0 245 Q 260 175 500 225 T 920 185 T 1200 235" fill="none" stroke="currentColor" stroke-width="1" />
+    <path d="M0 280 Q 300 215 600 260 T 1020 220 T 1200 270" fill="none" stroke="currentColor" stroke-width="1" />
+  </svg>
+
+  <!-- Subtle bottom readability scrim so footer metadata stays >= 4.5:1 across dark & light modes -->
+  <div
+    class="pointer-events-none absolute inset-x-0 bottom-0 h-28 bg-gradient-to-t from-background via-background/75 to-transparent"
+    aria-hidden="true"
+  />
+
+  <!-- Footer Legal & Utility Row -->
+  <div class="relative z-20 mx-auto flex h-full w-full max-w-2xl flex-col justify-end px-6 pb-6 sm:pb-8">
+    <div class="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-t border-border/60 pt-4 text-xs text-muted-foreground">
+      <span class="text-foreground/85">
+        © 2026 {profile.owner.name} · {profile.owner.location} ({profile.owner.timezone})
+      </span>
+      <div class="flex items-center gap-4">
+        <a href="/cv" class="transition-colors hover:text-foreground">Print CV</a>
+        <a
+          href={contact.github}
+          target="_blank"
+          rel="noopener noreferrer"
+          class="transition-colors hover:text-foreground"
+        >
+          GitHub
+        </a>
+      </div>
+    </div>
+  </div>
+</footer>

@@ -1,0 +1,52 @@
+---
+import profile from '../data/profile.json';
+---
+
+<section id="education" class="flex flex-col gap-3">
+  <h2 class="blur-fade text-xl font-semibold tracking-[-0.015em] text-foreground" style="--delay: 340ms;">
+    Education
+  </h2>
+
+  <div class="flex flex-col gap-4">
+    {profile.education.map((edu) => (
+      <div class="flex items-start gap-3.5 px-2 sm:px-3 py-1">
+        <div class="shrink-0 size-10 rounded-[10px] border border-border bg-card p-0.5">
+          <div class="size-full rounded-[7px] bg-white flex items-center justify-center overflow-hidden p-0.5">
+            <img
+              src={edu.logo}
+              alt={`${edu.institution} emblem`}
+              width="34"
+              height="34"
+              loading="lazy"
+              decoding="async"
+              class="size-full object-contain"
+            />
+          </div>
+        </div>
+
+        <div class="min-w-0 flex-1">
+          <a
+            href={edu.url}
+            target="_blank"
+            rel="noopener noreferrer"
+            class="text-base font-semibold leading-snug text-foreground hover:underline underline-offset-3"
+          >
+            {edu.institution}
+          </a>
+          <p class="mt-0.5 text-sm leading-snug text-muted-foreground">
+            {edu.degree}
+          </p>
+          <p class="mt-1.5 font-mono text-[11px] uppercase tracking-wider tabular-nums text-muted-foreground">
+            {edu.period}
+          </p>
+          <p class="mt-1.5 text-xs leading-relaxed text-muted-foreground">
+            Coursework: {edu.coursework}
+          </p>
+          <p class="mt-1 font-mono text-[11px] text-muted-foreground">
+            Languages: {profile.languages.join(' · ')}
+          </p>
+        </div>
+      </div>
+    ))}
+  </div>
+</section>

@@ -1,0 +1,835 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme inline {
+  --font-sans: "Geist Variable", "Geist", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "Geist Mono Variable", "Geist Mono", ui-monospace, SFMono-Regular, monospace;
+
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
+}
+
+/* Pure dark-only surface elevation palette (Muse Ember 1.1 Max calibrated hierarchy) */
+:root {
+  --radius: 0.625rem;
+  --background: #000000;
+  --foreground: #fafafa;
+  --card: #0a0a0a;
+  --card-foreground: #fafafa;
+  --popover: #121212;
+  --popover-foreground: #fafafa;
+  --primary: #e5e5e5;
+  --primary-foreground: #171717;
+  --secondary: #171717;
+  --secondary-foreground: #fafafa;
+  --muted: #111111;
+  --muted-foreground: #a1a1a1;
+  --accent: #1d1d1d;
+  --accent-foreground: #fafafa;
+  --destructive: #ff6568;
+  --border: rgba(255, 255, 255, 0.09);
+  --input: rgba(255, 255, 255, 0.12);
+  --ring: #f59e0b;
+
+  --ongoing-bg: rgba(250, 200, 0, 0.1);
+  --ongoing-fg: #fac800;
+  --ongoing-dot: #fac800;
+
+  --trophy-bg: #1d1509;
+  --trophy-fg: #ffaa00;
+
+  --ticket-bg: #ffffff;
+  --ticket-fg: #141414;
+  --ticket-label: #b45309;
+  --ticket-shadow: drop-shadow(0 5px 14px rgba(0, 0, 0, 0.58));
+  --ticket-ghost-bg: #1a1a1a;
+  --ticket-ghost-fg: #fafafa;
+  --ticket-ghost-label: #f59e0b;
+
+  /* Authentic GitHub contribution green ramp (dark-calibrated) */
+  --gh-0: #171717;
+  --gh-1: #0e4429;
+  --gh-2: #006d32;
+  --gh-3: #26a641;
+  --gh-4: #39d353;
+
+  --toast-bg: #14110a;
+}
+
+@layer base {
+  html {
+    scroll-behavior: smooth;
+    color-scheme: dark;
+  }
+  body {
+    background-color: var(--background);
+    color: var(--foreground);
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    overflow-x: clip;
+  }
+  ::selection {
+    background-color: rgba(245, 158, 11, 0.25);
+    color: var(--foreground);
+  }
+  :focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
+    border-radius: 4px;
+  }
+}
+
+/* dvinci.tech signature animations */
+@keyframes nudge {
+  0%, 100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(3px);
+  }
+}
+
+.animate-nudge {
+  animation: nudge 1.6s ease-in-out 3;
+}
+
+@keyframes blurFadeIn {
+  from {
+    opacity: 0;
+    transform: translateY(-6px);
+    filter: blur(4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+    filter: blur(0);
+  }
+}
+
+.blur-fade {
+  animation: blurFadeIn 0.4s ease-out both;
+  animation-delay: var(--delay, 0ms);
+}
+
+/* Experience accordion pure CSS grid-template-rows (dvinci.tech exact curve) */
+.exp-accordion {
+  display: grid;
+  grid-template-rows: 0fr;
+  transition: grid-template-rows 500ms cubic-bezier(0.33, 1, 0.68, 1);
+}
+.exp-accordion[data-open="true"] {
+  grid-template-rows: 1fr;
+}
+.exp-accordion > div {
+  overflow: hidden;
+}
+
+/* Ticket-stub dual radial notch mask (ranked white vs ghost supporting stub) */
+.ticket-stub {
+  background-color: var(--ticket-bg);
+  color: var(--ticket-fg);
+  filter: var(--ticket-shadow);
+  -webkit-mask-image:
+    radial-gradient(circle 4.5px at 0% 50%, transparent 98%, #000 100%),
+    radial-gradient(circle 4.5px at 100% 50%, transparent 98%, #000 100%);
+  -webkit-mask-composite: source-in;
+  mask-image:
+    radial-gradient(circle 4.5px at 0% 50%, transparent 98%, #000 100%),
+    radial-gradient(circle 4.5px at 100% 50%, transparent 98%, #000 100%);
+  mask-composite: intersect;
+  transition: transform 550ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+.ticket-stub-ghost {
+  background-color: var(--ticket-ghost-bg);
+  color: var(--ticket-ghost-fg);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.12);
+}
+
+/* Toast clip-path entrance (dvinci.tech LaunchBanner exact animation) */
+.launch-toast {
+  clip-path: inset(100% 100% 0% 0% round 12px);
+  transform: translateY(10px);
+  opacity: 0;
+  pointer-events: none;
+  transition:
+    clip-path 600ms cubic-bezier(0.22, 1, 0.36, 1),
+    transform 600ms cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 300ms ease;
+}
+.launch-toast[data-visible="true"] {
+  clip-path: inset(0% 0% 0% 0% round 12px);
+  transform: translateY(0);
+  opacity: 1;
+  pointer-events: auto;
+}
+.launch-toast[data-closing="true"] {
+  clip-path: inset(100% 0% 0% 0% round 12px);
+  transform: translateY(8px);
+  opacity: 0;
+  pointer-events: none;
+  transition-duration: 220ms;
+}
+
+/* Project card browser frame hover recess (softened to 0.93 so screenshot scrubbing stays sharp) */
+.project-frame {
+  transition: transform 600ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+@media (hover: hover) {
+  .group\/card:hover .project-frame {
+    transform: translateY(2px) scale(0.93);
+  }
+  .group\/card[data-scrubbing="true"] .project-frame {
+    transform: translateY(1px) scale(0.97);
+  }
+}
+
+/* ==========================================================================
+   CURATED REACT BITS + UIVERSE MOTION PRIMITIVES (Vanilla CSS, zero bloat)
+   ========================================================================== */
+
+/* 1. React Bits Specular Button + UIverse tactile press */
+.btn-specular {
+  position: relative;
+  overflow: hidden;
+  box-shadow: inset 0 1px 0 0 rgba(255, 255, 255, 0.08), 0 1px 2px rgba(0, 0, 0, 0.06);
+  transition:
+    transform 180ms cubic-bezier(0.22, 1, 0.36, 1),
+    background-color 180ms ease,
+    border-color 180ms ease,
+    box-shadow 180ms ease;
+}
+.btn-specular::after {
+  content: "";
+  position: absolute;
+  inset: -40% -20%;
+  pointer-events: none;
+  background: linear-gradient(
+    115deg,
+    transparent 35%,
+    rgba(255, 255, 255, 0.14) 50%,
+    transparent 65%
+  );
+  transform: translateX(-115%);
+  transition: transform 620ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+@media (hover: hover) {
+  .btn-specular:hover::after {
+    transform: translateX(115%);
+  }
+}
+.btn-specular:active {
+  transform: translateY(1px) scale(0.985);
+}
+
+/* 2. React Bits Magnet target (promote GPU layer only on hover, fine pointers) */
+[data-magnet] {
+  transition: transform 260ms cubic-bezier(0.22, 1, 0.36, 1), background-color 180ms ease, border-color 180ms ease, color 180ms ease;
+}
+@media (hover: hover) and (pointer: fine) {
+  [data-magnet]:hover {
+    will-change: transform;
+  }
+}
+[data-magnet][data-magnet-active="true"] {
+  transition-duration: 90ms;
+}
+
+/* 3. Dynamic Project Card: clean spotlight + neutral border glow (no tilt skew or glare wash) */
+.dynamic-card {
+  position: relative;
+  transition: border-color 220ms ease;
+}
+.dynamic-card::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  z-index: 2;
+  opacity: 0;
+  transition: opacity 260ms ease;
+  background: radial-gradient(
+    260px circle at var(--mx, 50%) var(--my, 50%),
+    rgba(255, 255, 255, 0.055),
+    transparent 70%
+  );
+}
+.dynamic-card::after {
+  content: "";
+  position: absolute;
+  inset: -1px;
+  border-radius: inherit;
+  padding: 1px;
+  pointer-events: none;
+  z-index: 3;
+  opacity: 0;
+  transition: opacity 260ms ease;
+  background: radial-gradient(
+    220px circle at var(--mx, 50%) var(--my, 50%),
+    rgba(255, 255, 255, 0.18),
+    rgba(255, 255, 255, 0.06) 45%,
+    transparent 72%
+  );
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  mask-composite: exclude;
+}
+@media (hover: hover) and (pointer: fine) {
+  .dynamic-card:hover::before,
+  .dynamic-card:hover::after {
+    opacity: 1;
+  }
+}
+
+/* Live miniature Emebet Academy SVG bars & HLS seek animation (GPU-composited) */
+.emebet-bar {
+  transform-origin: bottom;
+  transition: transform 420ms cubic-bezier(0.22, 1, 0.36, 1), fill 300ms ease;
+}
+.emebet-seek {
+  transform-origin: left center;
+  transform: scaleX(0.44);
+  transition: transform 700ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+@media (hover: hover) {
+  .dynamic-card:hover .emebet-bar {
+    transform: scaleY(1.16);
+  }
+  .dynamic-card:hover .emebet-seek {
+    transform: scaleX(0.78);
+  }
+  .dynamic-card:hover .intake-pulse {
+    opacity: 1;
+    transform: scale(1.18);
+  }
+}
+.intake-pulse {
+  transition: transform 360ms cubic-bezier(0.22, 1, 0.36, 1), opacity 300ms ease;
+}
+
+/* Shared dvinci.tech Social Hover Popover (top-level fixed, directional slide) */
+.social-popover {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 55;
+  width: min(308px, calc(100vw - 24px));
+  opacity: 0;
+  pointer-events: none;
+  transform: translate3d(var(--pop-x, 0px), calc(var(--pop-y, 0px) + 6px), 0) scale(0.97);
+  transition:
+    opacity 190ms cubic-bezier(0.22, 1, 0.36, 1),
+    transform 240ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+.social-popover[data-open="true"] {
+  opacity: 1;
+  pointer-events: auto;
+  transform: translate3d(var(--pop-x, 0px), var(--pop-y, 0px), 0) scale(1);
+}
+/* Invisible top hover bridge filling gap between icon row and card */
+.social-popover::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: -16px;
+  height: 16px;
+}
+
+@keyframes popSlideRight {
+  from { opacity: 0; transform: translateX(26px); filter: blur(2px); }
+  to { opacity: 1; transform: translateX(0); filter: blur(0); }
+}
+@keyframes popSlideLeft {
+  from { opacity: 0; transform: translateX(-26px); filter: blur(2px); }
+  to { opacity: 1; transform: translateX(0); filter: blur(0); }
+}
+.pop-slide-right {
+  animation: popSlideRight 260ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.pop-slide-left {
+  animation: popSlideLeft 260ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+/* Heatmap custom tooltip pill */
+.gh-cell {
+  transition: transform 140ms ease, filter 140ms ease;
+}
+.gh-cell:hover {
+  transform: scale(1.35);
+  filter: brightness(1.18);
+  z-index: 10;
+}
+
+/* Right-rail dash indicator transition (GPU-composited scaleX, zero layout thrash) */
+.rail-dash {
+  width: 32px;
+  transform-origin: left center;
+  transform: scaleX(0.5);
+  transition: transform 500ms cubic-bezier(0.22, 1, 0.36, 1), opacity 300ms ease;
+}
+.group:hover .rail-dash {
+  transform: scaleX(0.75);
+}
+.group[data-active="true"] .rail-dash {
+  transform: scaleX(1);
+}
+
+/* Pure CSS Scroll-Driven Vernier Progress Rail (compositor thread, zero JS) */
+.scroll-progress-rail-fill,
+.scroll-progress-top-fill {
+  transform-origin: top center;
+  transform: scaleY(0);
+}
+.scroll-progress-top-fill {
+  transform-origin: left center;
+  transform: scaleX(0);
+}
+@keyframes scrollRailFill {
+  from { transform: scaleY(0); }
+  to { transform: scaleY(1); }
+}
+@keyframes scrollTopFill {
+  from { transform: scaleX(0); }
+  to { transform: scaleX(1); }
+}
+@supports (animation-timeline: scroll()) {
+  .scroll-progress-rail-fill {
+    animation: scrollRailFill linear both;
+    animation-timeline: scroll(root);
+  }
+  .scroll-progress-top-fill {
+    animation: scrollTopFill linear both;
+    animation-timeline: scroll(root);
+  }
+}
+
+/* Interactive Skill-to-Evidence Tracer states */
+#skill-grid[data-has-selection="true"] .skill-pill[aria-pressed="false"] {
+  opacity: 0.44;
+}
+#skill-grid[data-has-selection="true"] .skill-pill[aria-pressed="false"]:hover {
+  opacity: 0.95;
+}
+.skill-pill[aria-pressed="true"] {
+  border-color: rgba(245, 158, 11, 0.65);
+  background-color: rgba(255, 255, 255, 0.06);
+  box-shadow: 0 0 0 1px rgba(245, 158, 11, 0.2);
+}
+
+@keyframes evidenceFlash {
+  0% {
+    box-shadow: 0 0 0 0 rgba(245, 158, 11, 0.55);
+  }
+  35% {
+    box-shadow: 0 0 0 3px rgba(245, 158, 11, 0.35);
+  }
+  100% {
+    box-shadow: 0 0 0 0 rgba(245, 158, 11, 0);
+  }
+}
+.evidence-flash {
+  border-radius: 0.75rem;
+  animation: evidenceFlash 1.4s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+/* ==========================================================================
+   SCROLL-DRIVEN ZIG-ZAG TRAIL & MONOCHROME TOPOGRAPHY FOOTER
+   Theme-matched: Pure White + subtle warm amber aura in Dark, Graphite in Light
+   ========================================================================== */
+@keyframes zzDotPulse {
+  0%, 100% {
+    transform: scale(1);
+    opacity: 0.22;
+  }
+  50% {
+    transform: scale(1.22);
+    opacity: 0.38;
+  }
+}
+
+.zz-stroke-outer {
+  stroke: rgba(255, 255, 255, 0.2);
+  stroke-width: 6;
+}
+.zz-stroke-mid {
+  stroke: rgba(255, 248, 235, 0.38);
+  stroke-width: 2.6;
+}
+.zz-stroke-main {
+  stroke: #f5f5f5;
+  stroke-width: 1.25;
+}
+.zz-stroke-core {
+  stroke: #ffffff;
+  stroke-width: 0.55;
+}
+.zz-dot-halo-outer {
+  fill: rgba(255, 245, 230, 0.32);
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: zzDotPulse 2.8s ease-in-out infinite;
+}
+#scroll-zigzag-svg[data-dot-visible="false"] .zz-dot-halo-outer {
+  animation-play-state: paused;
+}
+.zz-dot-halo-mid {
+  fill: rgba(255, 255, 255, 0.72);
+}
+.zz-dot-core {
+  fill: #ffffff;
+}
+.zz-ripple-ring {
+  stroke: #ffffff;
+}
+
+/* Vector-only soft glow when SVG Gaussian blur is disabled on mobile/low-core devices */
+#scroll-zigzag-svg[data-blur="off"] .zz-stroke-outer {
+  stroke: rgba(255, 255, 255, 0.11);
+  stroke-width: 5.5;
+}
+#scroll-zigzag-svg[data-blur="off"] .zz-stroke-mid {
+  stroke: rgba(255, 255, 255, 0.24);
+  stroke-width: 2.8;
+}
+
+/* Slightly softer trail opacity on mobile & clean legibility behind text */
+#scroll-zigzag-svg {
+  opacity: 0.9;
+}
+@media (max-width: 639px) {
+  #scroll-zigzag-svg {
+    opacity: 0.38;
+  }
+}
+
+/* Keep right-rail SectionIndex labels crisp when white Topography waves pass behind */
+nav[aria-label="Section index"] a {
+  text-shadow: 0 0 12px var(--background), 0 0 5px var(--background);
+}
+
+#footer-topography[data-fallback="true"] .topo-fallback {
+  display: block;
+}
+
+/* ==========================================================================
+   LIBRARIES.DEV BORDER BEAM (Toned white -> amber, active ONLY while AI thinks)
+   ========================================================================== */
+@property --beam-angle-ai {
+  syntax: "<angle>";
+  initial-value: 0deg;
+  inherits: true;
+}
+
+@keyframes beamSpinAI {
+  from { --beam-angle-ai: 0deg; }
+  to { --beam-angle-ai: 360deg; }
+}
+
+.beam-wrap {
+  position: relative;
+  border-radius: 10px;
+  isolation: isolate;
+}
+
+.beam-wrap .beam-bloom {
+  position: absolute;
+  inset: -1px;
+  border-radius: 11px;
+  pointer-events: none;
+  z-index: 0;
+  opacity: 0;
+  transition: opacity 280ms ease;
+  filter: blur(7px);
+  background: conic-gradient(
+    from var(--beam-angle-ai),
+    transparent 0%,
+    transparent 56%,
+    rgba(245, 158, 11, 0.32) 66%,
+    rgba(255, 245, 224, 0.26) 72%,
+    rgba(245, 158, 11, 0.14) 78%,
+    transparent 84%,
+    transparent 100%
+  );
+}
+
+.beam-wrap::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 10px;
+  padding: 1.25px;
+  pointer-events: none;
+  z-index: 2;
+  opacity: 0;
+  transition: opacity 280ms ease;
+  background: conic-gradient(
+    from var(--beam-angle-ai),
+    transparent 0%,
+    transparent 52%,
+    rgba(245, 158, 11, 0) 54%,
+    rgba(245, 158, 11, 0.85) 65%,
+    rgba(255, 255, 255, 0.92) 70%,
+    rgba(245, 158, 11, 0.4) 75%,
+    rgba(245, 158, 11, 0) 80%,
+    transparent 100%
+  );
+  -webkit-mask:
+    linear-gradient(#fff 0 0) content-box,
+    linear-gradient(#fff 0 0);
+  -webkit-mask-composite: xor;
+  mask:
+    linear-gradient(#fff 0 0) content-box,
+    linear-gradient(#fff 0 0);
+  mask-composite: exclude;
+}
+
+.beam-wrap::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 10px;
+  pointer-events: none;
+  z-index: 2;
+  opacity: 0;
+  transition: opacity 280ms ease;
+  box-shadow: inset 0 0 8px 1px rgba(245, 158, 11, 0.1);
+}
+
+.beam-wrap[data-active="true"] {
+  animation: beamSpinAI 2.2s linear infinite;
+}
+.beam-wrap[data-active="true"]::after {
+  opacity: 0.9;
+}
+.beam-wrap[data-active="true"]::before {
+  opacity: 0.5;
+}
+.beam-wrap[data-active="true"] .beam-bloom {
+  opacity: 0.12;
+}
+
+/* ==========================================================================
+   ANIMATED SEND BUTTONS (Paper-plane launch + spinner + stroke checkmark)
+   ========================================================================== */
+@keyframes sendSpin {
+  to { transform: rotate(360deg); }
+}
+
+@keyframes sendCheckDraw {
+  from { stroke-dashoffset: 24; }
+  to { stroke-dashoffset: 0; }
+}
+
+@keyframes sendPlaneLaunch {
+  0% { transform: translate(0, 0) scale(1); opacity: 1; }
+  45% { transform: translate(18px, -16px) scale(0.75); opacity: 0; }
+  55% { transform: translate(-14px, 12px) scale(0.7); opacity: 0; }
+  100% { transform: translate(0, 0) scale(1); opacity: 1; }
+}
+
+.btn-send {
+  position: relative;
+  overflow: hidden;
+  transition: transform 160ms cubic-bezier(0.22, 1, 0.36, 1), opacity 180ms ease, background-color 180ms ease;
+}
+.btn-send:active {
+  transform: scale(0.955);
+}
+.send-icon-slot {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 14px;
+  height: 14px;
+}
+.send-plane,
+.send-spinner,
+.send-check {
+  position: absolute;
+  inset: 0;
+  margin: auto;
+}
+.send-plane {
+  transition: transform 280ms cubic-bezier(0.22, 1, 0.36, 1), opacity 180ms ease;
+}
+.btn-send:hover .send-plane {
+  transform: translate(1.8px, -1.6px) rotate(-6deg);
+}
+.send-spinner {
+  width: 12px;
+  height: 12px;
+  border-radius: 9999px;
+  border: 1.75px solid currentColor;
+  border-top-color: transparent;
+  opacity: 0;
+  transform: scale(0.5);
+  transition: opacity 160ms ease, transform 220ms cubic-bezier(0.22, 1, 0.36, 1);
+  animation: sendSpin 700ms linear infinite;
+  animation-play-state: paused;
+}
+.send-check {
+  opacity: 0;
+  transform: scale(0.6);
+  stroke-dasharray: 24;
+  stroke-dashoffset: 24;
+  transition: opacity 160ms ease, transform 220ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+.btn-send[data-state="sending"] .send-plane {
+  transform: translate(18px, -16px) scale(0.7);
+  opacity: 0;
+}
+.btn-send[data-state="sending"] .send-spinner {
+  opacity: 1;
+  transform: scale(1);
+  animation-play-state: running;
+}
+.btn-send[data-state="sent"] .send-plane {
+  opacity: 0;
+  transform: translate(14px, -12px) scale(0.7);
+}
+.btn-send[data-state="sent"] .send-spinner {
+  opacity: 0;
+  animation-play-state: paused;
+}
+.btn-send[data-state="sent"] .send-check {
+  opacity: 1;
+  transform: scale(1);
+  animation: sendCheckDraw 360ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+.btn-send[data-state="idle"]:focus-visible .send-plane {
+  transform: translate(1.5px, -1.5px);
+}
+a.btn-send[data-state="sending"] .send-plane {
+  animation: sendPlaneLaunch 520ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+a.btn-send[data-state="sending"] .send-spinner {
+  opacity: 0;
+  animation-play-state: paused;
+}
+
+/* Monochrome SVG icon adaptation (dark-only) */
+.icon-white-src {
+  filter: none;
+}
+.icon-dark-src {
+  filter: invert(1);
+}
+
+/* Scrollbar utilities */
+.scrollbar-none {
+  scrollbar-width: none;
+}
+.scrollbar-none::-webkit-scrollbar {
+  display: none;
+}
+
+/* Adaptive low-end device / save-data graceful degradation */
+html[data-perf="low"] .blur-fade {
+  animation-name: blurFadeInLight;
+}
+@keyframes blurFadeInLight {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+html[data-perf="low"] .zz-dot-halo-outer {
+  animation: none;
+  opacity: 0.24;
+}
+html[data-perf="low"] .beam-bloom {
+  display: none;
+}
+html[data-perf="low"] .ticket-stub {
+  filter: none;
+}
+html[data-perf="low"] #palette-backdrop,
+html[data-perf="low"] #drawer-backdrop {
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+html[data-perf="low"] .dynamic-card::before,
+html[data-perf="low"] .dynamic-card::after {
+  display: none;
+}
+
+/* Reduced motion */
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  .blur-fade,
+  .animate-nudge,
+  .pop-slide-right,
+  .pop-slide-left,
+  .evidence-flash {
+    animation: none;
+    opacity: 1;
+    transform: none;
+    filter: none;
+  }
+  .zz-dot-halo-outer {
+    animation: none;
+    opacity: 0.24;
+  }
+  .scroll-progress-rail,
+  .scroll-progress-top,
+  .beam-bloom {
+    display: none;
+  }
+  .beam-wrap[data-active="true"],
+  .beam-wrap[data-active="true"]::after,
+  .send-spinner {
+    animation: none;
+  }
+  .exp-accordion,
+  .project-frame,
+  .ticket-stub,
+  .rail-dash,
+  .launch-toast,
+  .dynamic-card,
+  .social-popover,
+  [data-magnet] {
+    transition-duration: 0.01ms;
+  }
+}
+
+/* Clean print stylesheet */
+@media print {
+  .no-print {
+    display: none !important;
+  }
+  body {
+    background: #ffffff !important;
+    color: #0a0a0a !important;
+  }
+}
