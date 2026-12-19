@@ -280,8 +280,8 @@
       "tagline": "Currently building a low-cost wearable armband and offline Amharic app that detects seizures and guides family and bystanders through care — before, during, and after.",
       "description": "Final-year project in progress: a low-cost, offline-first seizure safety system for Ethiopia pairing a wearable armband prototype (ESP8266/ESP32 + MPU6050, five-gate detection algorithm, GPS + SMS alerts) with an Amharic-first patient and caregiver app. The app covers pre-seizure warnings, Amharic Bystander Mode with voice guidance, recovery support, smart family escalation, doctor action plans, and seizure history reports. A breadboard prototype is working on the bench; next steps are wrist and upper-arm data collection and comparing a TinyML model against the five-gate baseline.",
       "stack": ["ESP8266 / ESP32", "MPU6050", "TinyML", "Amharic UI", "Offline-First"],
-      "previewType": "seizure-ui",
-      "images": [],
+      "previewType": "screenshots",
+      "images": ["/projects/seizure-wearable.webp", "/projects/seizure-exploded.webp"],
       "liveUrl": null,
       "githubUrl": null
     }
