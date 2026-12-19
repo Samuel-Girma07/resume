@@ -310,6 +310,7 @@
   ],
   "education": [
     {
+      "id": "act",
       "institution": "American College of Technology",
       "url": "https://act.edu.et",
       "logo": "/logos/act.webp",
@@ -317,6 +318,16 @@
       "location": "Addis Ababa, Ethiopia",
       "period": "2022 - Expected Jul 2027",
       "coursework": "Databases, Data Structures, Algorithms, Computer Networks, Software Engineering"
+    },
+    {
+      "id": "falcon-academy",
+      "institution": "Falcon Academy",
+      "url": null,
+      "logo": "/logos/falcon-academy.webp",
+      "degree": "High School Diploma",
+      "location": "Addis Ababa, Ethiopia",
+      "period": "Graduated 2022",
+      "coursework": ""
     }
   ],
   "certifications": [

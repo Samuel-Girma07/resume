@@ -118,6 +118,7 @@ function initAccordions() {
       panel.dataset.open = String(next);
       btn.setAttribute('aria-expanded', String(next));
       chevron?.classList.toggle('rotate-180', next);
+      window.dispatchEvent(new CustomEvent('portfolio:exp-toggle', { detail: { id, open: next } }));
     });
   });
 

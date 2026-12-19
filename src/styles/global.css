@@ -744,6 +744,32 @@
   transition: border-color 260ms ease, box-shadow 520ms ease;
 }
 
+/* Station node highlights (Experience logos/bullets + Achievement/Education logos) — nodes only, no prose brightening */
+[data-zz-node="exp-logo"][data-zz-lit="passed"],
+[data-zz-node="ach-logo"][data-zz-lit="passed"],
+[data-zz-node="edu-logo"][data-zz-lit="passed"] {
+  border-color: rgba(245, 185, 66, 0.42);
+  box-shadow: 0 0 0 1px rgba(245, 185, 66, 0.14), 0 0 10px rgba(245, 185, 66, 0.14);
+}
+[data-zz-node="exp-logo"][data-zz-lit="hot"],
+[data-zz-node="ach-logo"][data-zz-lit="hot"],
+[data-zz-node="edu-logo"][data-zz-lit="hot"] {
+  border-color: rgba(245, 185, 66, 0.85);
+  box-shadow: 0 0 0 2px rgba(245, 185, 66, 0.28), 0 0 16px rgba(245, 185, 66, 0.45);
+}
+[data-zz-node="exp-bullet"][data-zz-lit="passed"] {
+  background-color: rgba(245, 185, 66, 0.68);
+  box-shadow: 0 0 6px rgba(245, 185, 66, 0.35);
+}
+[data-zz-node="exp-bullet"][data-zz-lit="hot"] {
+  background-color: #f5b942;
+  box-shadow: 0 0 0 2px rgba(245, 185, 66, 0.26), 0 0 11px rgba(245, 185, 66, 0.82);
+  transform: scale(1.25);
+}
+.zz-waypoint-halo--compact {
+  stroke-width: 1;
+}
+
 /* Vector-only soft glow when SVG Gaussian blur is disabled on mobile/low-core devices */
 #scroll-zigzag-svg[data-blur="off"] .zz-stroke-outer {
   stroke: rgba(255, 255, 255, 0.11);

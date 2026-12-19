@@ -1,12 +1,15 @@
 /**
- * Scroll-Driven Element-Aware Zig-Zag Trail + Hero Portrait Origin + Topography Footer Handoff
+ * Scroll-Driven Element-Aware Zig-Zag Trail + Station Rails + Topography Footer Handoff
  * - Exact 1:1 scroll tracking (single rAF coalesced per scroll, zero idle CPU)
  * - Originates from the Hero portrait's bottom rim orbital socket (#zz-start-anchor)
- * - Fresh route on every page load AND every new downward pass after returning to top
- * - Route vertices anchor to real section headings; organic fillers keep each visit unique
- * - As the dot passes a section waypoint, its bead pings and softly warms the heading;
- *   project cards receive a subtle warm border glow while the dot travels through them
- * - Pre-sampled 240-point LUT Float32Array replaces costly repeated DOM getPointAtLength() calls
+ * - Fresh randomized route on every page load AND every new downward pass after returning to top
+ * - Inside Experience (#work): threads from company logo → open bullet squares → next logo
+ *   (reacts live as Experience accordions open/close)
+ * - Inside Achievements (#achievements): locks onto the left logo rail (ALX → QA → Huawei)
+ * - Inside Education (#education): locks onto the left emblem rail (ACT → Falcon Academy)
+ * - On phones (< 640px): keeps a clean left-margin rail beside both stations so cards/text stay
+ *   unobstructed while still lighting each logo & visible bullet node as the dot passes
+ * - Pre-sampled 380-point LUT Float32Array keeps tight rail corners dead-center without DOM thrash
  * - Heavy SVG Gaussian blurs disabled automatically on coarse-pointer / narrow / low-core devices
  * - Lands dead-center on #terrain-dock-anchor and fires a real 3D WebGL2 Topography pulse wave
  */
@@ -16,6 +19,7 @@ import { getPerfProfile } from './perf';
 interface Point {
   x: number;
   y: number;
+  r?: number;
 }
 
 interface FillerStop {
@@ -47,6 +51,36 @@ interface Waypoint {
   hotTimer: number;
 }
 
+type StationNodeKind = 'exp-logo' | 'exp-bullet' | 'ach-logo' | 'edu-logo';
+
+interface StationNodeSpec {
+  el: HTMLElement;
+  kind: StationNodeKind;
+  x: number;
+  y: number;
+  railBead: boolean;
+  compact: boolean;
+}
+
+interface StationNode {
+  el: HTMLElement;
+  kind: StationNodeKind;
+  y: number;
+  halo: SVGCircleElement;
+  bead: SVGCircleElement | null;
+  compact: boolean;
+  state: 'idle' | 'hot' | 'passed';
+  hotTimer: number;
+}
+
+interface StationBuildResult {
+  id: 'work' | 'achievements' | 'education';
+  entryY: number;
+  exitY: number;
+  pts: Point[];
+  nodes: StationNodeSpec[];
+}
+
 interface CardRange {
   el: HTMLElement;
   top: number;
@@ -56,10 +90,29 @@ interface CardRange {
 const clamp = (v: number, min: number, max: number) => Math.min(max, Math.max(min, v));
 const rand = (min: number, max: number) => min + Math.random() * (max - min);
 
-const LUT_SAMPLES = 240;
+const LUT_SAMPLES = 380;
 const SVG_NS = 'http://www.w3.org/2000/svg';
 
-function buildRoundedZigZagPath(pts: Point[], cornerRadius: number): string {
+function sanitizeMonotonicPoints(pts: Point[]): Point[] {
+  if (pts.length <= 2) return pts.slice();
+  const out: Point[] = [pts[0]];
+  const last = pts[pts.length - 1];
+  for (let i = 1; i < pts.length - 1; i++) {
+    const p = pts[i];
+    const prev = out[out.length - 1];
+    if (p.y >= last.y - 1) continue;
+    if (p.y - prev.y < 1) {
+      if (Math.hypot(p.x - prev.x, p.y - prev.y) < 1) continue;
+      continue;
+    }
+    out.push(p);
+  }
+  out.push(last);
+  return out;
+}
+
+function buildRoundedZigZagPath(rawPts: Point[], cornerRadius: number): string {
+  const pts = sanitizeMonotonicPoints(rawPts);
   if (pts.length < 2) return '';
   let d = `M ${pts[0].x.toFixed(1)} ${pts[0].y.toFixed(1)}`;
 
@@ -81,7 +134,7 @@ function buildRoundedZigZagPath(pts: Point[], cornerRadius: number): string {
       continue;
     }
 
-    const r = Math.min(cornerRadius, len1 * 0.44, len2 * 0.44);
+    const r = Math.min(curr.r ?? cornerRadius, len1 * 0.44, len2 * 0.44);
     const inX = curr.x + (v1x / len1) * r;
     const inY = curr.y + (v1y / len1) * r;
     const outX = curr.x + (v2x / len2) * r;
@@ -153,6 +206,7 @@ export function initScrollZigZag(): void {
   let tailFiller: FillerStop | null = null;
   let fallbackStops: EffectiveStop[] = [];
   let waypoints: Waypoint[] = [];
+  let stationNodes: StationNode[] = [];
   let cardRanges: CardRange[] = [];
   let routeSeed = 0;
   let cornerRatio = 1;
@@ -162,11 +216,19 @@ export function initScrollZigZag(): void {
   let justReturnedToTop = false;
   let routeRefreshTimer = 0;
   let lastRenderedProgress = 0;
+  let expAnimRaf = 0;
+  let expAnimUntil = 0;
+  let expSettleTimer = 0;
+  let expAnimating = false;
   const kissTimers = new Map<HTMLElement, number>();
 
+  const isStationId = (id: string): id is 'work' | 'achievements' | 'education' =>
+    id === 'work' || id === 'achievements' || id === 'education';
+
   /* ------------------------- dynamic route builder ------------------------- */
-  // Each call creates a brand-new route. Anchor vertices lock onto real section
-  // headings; filler vertices add organic, randomly-sided swings in each gap.
+  // Each call creates a brand-new route. Experience (#work), Achievements
+  // (#achievements), and Education (#education) always anchor cleanly on the left rail;
+  // every other section and every gap swing gets fresh randomized sides, reaches, and bends.
   const buildRoute = () => {
     routeSeed += 1;
     svg.dataset.route = String(routeSeed);
@@ -184,15 +246,22 @@ export function initScrollZigZag(): void {
     if (anchors.length) {
       let prevSide: -1 | 1 = Math.random() < 0.5 ? -1 : 1;
       for (let i = 0; i < anchors.length; i++) {
-        const side: -1 | 1 =
-          i === 0
+        const id = anchors[i].id;
+        const station = isStationId(id);
+        const side: -1 | 1 = station
+          ? -1
+          : i === 0
             ? Math.random() < 0.5
               ? -1
               : 1
-            : Math.random() < 0.2
-              ? prevSide
-              : (-prevSide as -1 | 1);
-        const reach = rand(0.9, 1.0);
+            : isStationId(anchors[i - 1].id)
+              ? Math.random() < 0.8
+                ? 1
+                : -1
+              : Math.random() < 0.2
+                ? prevSide
+                : (-prevSide as -1 | 1);
+        const reach = station ? rand(0.42, 0.78) : rand(0.9, 1.0);
 
         let fillerBefore: FillerStop | null = null;
         if (Math.random() < (i === 0 ? 0.85 : 0.62)) {
@@ -317,15 +386,29 @@ export function initScrollZigZag(): void {
     kissTimers.set(el, timer);
   };
 
+  const clearStationNodes = () => {
+    stationNodes.forEach((n) => {
+      if (n.hotTimer) window.clearTimeout(n.hotTimer);
+      n.el.removeAttribute('data-zz-lit');
+      n.halo.remove();
+      n.bead?.remove();
+    });
+    stationNodes = [];
+  };
+
   const clearWaypoints = () => {
     waypoints.forEach((w) => {
       if (w.hotTimer) window.clearTimeout(w.hotTimer);
     });
     waypoints = [];
+    clearStationNodes();
     waypointGroup?.replaceChildren();
   };
 
-  const rebuildWaypoints = (anchors: Array<{ el: HTMLElement; y: number }>) => {
+  const rebuildWaypoints = (
+    anchors: Array<{ el: HTMLElement; y: number }>,
+    nodes: StationNodeSpec[]
+  ) => {
     clearWaypoints();
     if (!waypointGroup || reduce) return;
 
@@ -347,6 +430,112 @@ export function initScrollZigZag(): void {
       waypointGroup.append(halo, core);
       waypoints.push({ y, el, halo, core, passed: false, hotTimer: 0 });
     });
+
+    nodes.forEach((spec) => {
+      const halo = document.createElementNS(SVG_NS, 'circle');
+      const r = spec.compact
+        ? '3'
+        : spec.kind === 'exp-logo' || spec.kind === 'edu-logo'
+          ? '5.5'
+          : spec.kind === 'ach-logo'
+            ? '4.8'
+            : '3.6';
+      halo.setAttribute('class', spec.compact ? 'zz-waypoint-halo zz-waypoint-halo--compact' : 'zz-waypoint-halo');
+      halo.setAttribute('cx', spec.x.toFixed(1));
+      halo.setAttribute('cy', spec.y.toFixed(1));
+      halo.setAttribute('r', r);
+
+      let bead: SVGCircleElement | null = null;
+      if (spec.railBead) {
+        bead = document.createElementNS(SVG_NS, 'circle');
+        bead.setAttribute('class', 'zz-waypoint-core');
+        bead.setAttribute('cx', spec.x.toFixed(1));
+        bead.setAttribute('cy', spec.y.toFixed(1));
+        bead.setAttribute('r', spec.kind === 'exp-bullet' ? '1.35' : '1.7');
+        bead.setAttribute('opacity', '0.28');
+        waypointGroup.append(bead);
+      }
+
+      waypointGroup.append(halo);
+      stationNodes.push({
+        el: spec.el,
+        kind: spec.kind,
+        y: spec.y,
+        halo,
+        bead,
+        compact: spec.compact,
+        state: 'idle',
+        hotTimer: 0
+      });
+    });
+  };
+
+  const updateStationNodes = (dotY: number, suppressBurst: boolean) => {
+    for (let i = 0; i < stationNodes.length; i++) {
+      const n = stationNodes[i];
+      const ahead = n.y - dotY;
+      if (ahead > 0) {
+        if (n.state !== 'idle') {
+          n.state = 'idle';
+          n.el.removeAttribute('data-zz-lit');
+          if (n.hotTimer) {
+            window.clearTimeout(n.hotTimer);
+            n.hotTimer = 0;
+          }
+        }
+        if (n.bead) {
+          const lead = 1 - clamp(ahead / 80, 0, 1);
+          n.bead.classList.remove('is-hot');
+          n.bead.setAttribute('opacity', (0.24 + lead * 0.34).toFixed(2));
+        }
+        continue;
+      }
+
+      const behind = -ahead;
+      if (n.state === 'idle') {
+        const shouldBurst = !suppressBurst && behind <= 180;
+        if (shouldBurst) {
+          n.state = 'hot';
+          n.el.setAttribute('data-zz-lit', 'hot');
+          if (n.bead) {
+            n.bead.classList.add('is-hot');
+            n.bead.setAttribute('opacity', '0.95');
+          }
+          if (typeof n.halo.animate === 'function') {
+            const maxScale = n.compact ? 1.85 : n.kind === 'exp-bullet' ? 2.4 : 2.8;
+            n.halo.animate(
+              [
+                { opacity: n.compact ? 0.65 : 0.8, transform: 'scale(0.4)' },
+                { opacity: n.compact ? 0.28 : 0.32, transform: `scale(${(maxScale * 0.58).toFixed(2)})`, offset: 0.55 },
+                { opacity: 0, transform: `scale(${maxScale})` }
+              ],
+              { duration: 640, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' }
+            );
+          }
+          if (n.hotTimer) window.clearTimeout(n.hotTimer);
+          n.hotTimer = window.setTimeout(() => {
+            if (n.state === 'hot') {
+              n.state = 'passed';
+              n.el.setAttribute('data-zz-lit', 'passed');
+              if (n.bead) {
+                n.bead.classList.remove('is-hot');
+                n.bead.setAttribute('opacity', '0.58');
+              }
+            }
+            n.hotTimer = 0;
+          }, 680);
+        } else {
+          n.state = 'passed';
+          n.el.setAttribute('data-zz-lit', 'passed');
+          if (n.bead) {
+            n.bead.classList.remove('is-hot');
+            n.bead.setAttribute('opacity', '0.55');
+          }
+        }
+      } else if (n.state === 'passed' && n.bead) {
+        n.bead.setAttribute('opacity', behind > 360 ? '0.42' : '0.62');
+      }
+    }
   };
 
   const updateWaypoints = (dotY: number) => {
@@ -441,7 +630,7 @@ export function initScrollZigZag(): void {
   };
 
   // Exact 1:1 scroll render (zero lag, zero lerp drift, zero idle CPU)
-  const renderProgress = (progress: number) => {
+  const renderProgress = (progress: number, suppressStationBurst = false) => {
     if (totalLength <= 0) return;
 
     const detached = window.scrollY > 3;
@@ -467,9 +656,10 @@ export function initScrollZigZag(): void {
     dotGroup.setAttribute('opacity', detached ? '1' : '0');
     svg.dataset.dotVisible = String(detached);
 
-    // Element interactions: waypoint beads/pulses + card glow while passing through
+    // Element interactions: waypoint beads/pulses + station nodes + card glow while passing through
     if (!reduce) {
       updateWaypoints(sample.y);
+      updateStationNodes(sample.y, suppressStationBurst);
       syncCardKiss(sample.y);
     }
 
@@ -509,7 +699,231 @@ export function initScrollZigZag(): void {
     return ratios;
   };
 
-  const recomputeGeometry = () => {
+  const buildWorkStation = (
+    section: HTMLElement,
+    shellRect: DOMRect,
+    isMobileRail: boolean,
+    mobileRailX: number,
+    entryRailX: number
+  ): StationBuildResult | null => {
+    const rows = [...section.querySelectorAll<HTMLElement>('[data-exp-id]')];
+    if (!rows.length) return null;
+
+    const pts: Point[] = [];
+    const nodes: StationNodeSpec[] = [];
+    const secRect = section.getBoundingClientRect();
+    const secBottom = secRect.bottom - shellRect.top;
+
+    if (isMobileRail) {
+      const heading = section.querySelector<HTMLElement>('h2');
+      const headY = heading
+        ? heading.getBoundingClientRect().top - 4 - shellRect.top
+        : secRect.top - 4 - shellRect.top;
+      pts.push({ x: mobileRailX, y: headY, r: 10 });
+
+      rows.forEach((row) => {
+        const logoEl = row.querySelector<HTMLElement>('[data-zz-node="exp-logo"]');
+        if (logoEl) {
+          const lr = logoEl.getBoundingClientRect();
+          nodes.push({
+            el: logoEl,
+            kind: 'exp-logo',
+            x: mobileRailX,
+            y: lr.top + lr.height * 0.5 - shellRect.top,
+            railBead: true,
+            compact: true
+          });
+        }
+        const panel = row.querySelector<HTMLElement>('.exp-accordion');
+        if (panel && panel.dataset.open === 'true') {
+          const pr = panel.getBoundingClientRect();
+          if (pr.height > 12) {
+            const pBottom = pr.bottom - shellRect.top;
+            panel.querySelectorAll<HTMLElement>('[data-zz-node="exp-bullet"]').forEach((b) => {
+              const br = b.getBoundingClientRect();
+              const by = br.top + br.height * 0.5 - shellRect.top;
+              if (by <= pBottom - 3) {
+                nodes.push({
+                  el: b,
+                  kind: 'exp-bullet',
+                  x: mobileRailX,
+                  y: by,
+                  railBead: true,
+                  compact: true
+                });
+              }
+            });
+          }
+        }
+      });
+
+      const exitY = Math.max(headY + 24, secBottom - 6);
+      pts.push({ x: mobileRailX, y: exitY, r: 16 });
+      return { id: 'work', entryY: headY, exitY, pts, nodes };
+    }
+
+    // sm+ / desktop: logo -> open bullet squares -> curve back before topics/tech -> next logo
+    const firstLogo = rows[0].querySelector<HTMLElement>('[data-zz-node="exp-logo"]');
+    if (!firstLogo) return null;
+    const firstLogoRect = firstLogo.getBoundingClientRect();
+    const logoRailX = firstLogoRect.left + firstLogoRect.width * 0.5 - shellRect.left;
+    const firstLogoY = firstLogoRect.top + firstLogoRect.height * 0.5 - shellRect.top;
+    const heading = section.querySelector<HTMLElement>('h2');
+    const headingY = heading
+      ? heading.getBoundingClientRect().top + 14 - shellRect.top
+      : firstLogoY - 40;
+    const entryLeadY = Math.max(headingY + 12, firstLogoY - 28);
+
+    pts.push({ x: entryRailX, y: headingY, r: 30 });
+    if (firstLogoY - entryLeadY >= 14) {
+      pts.push({ x: logoRailX, y: entryLeadY, r: 22 });
+    }
+
+    let lastY = entryLeadY;
+    rows.forEach((row, idx) => {
+      const logoEl = row.querySelector<HTMLElement>('[data-zz-node="exp-logo"]');
+      if (!logoEl) return;
+      const lr = logoEl.getBoundingClientRect();
+      const lx = lr.left + lr.width * 0.5 - shellRect.left;
+      const ly = lr.top + lr.height * 0.5 - shellRect.top;
+      const logoBottom = lr.bottom - shellRect.top;
+
+      pts.push({ x: lx, y: ly, r: 14 });
+      nodes.push({ el: logoEl, kind: 'exp-logo', x: lx, y: ly, railBead: false, compact: false });
+      lastY = ly;
+
+      const panel = row.querySelector<HTMLElement>('.exp-accordion');
+      if (!panel || panel.dataset.open !== 'true') return;
+      const pr = panel.getBoundingClientRect();
+      if (pr.height <= 12) return;
+
+      const pBottom = pr.bottom - shellRect.top;
+      const visibleBullets = [...panel.querySelectorAll<HTMLElement>('[data-zz-node="exp-bullet"]')]
+        .map((el) => {
+          const br = el.getBoundingClientRect();
+          return {
+            el,
+            x: br.left + br.width * 0.5 - shellRect.left,
+            y: br.top + br.height * 0.5 - shellRect.top
+          };
+        })
+        .filter((b) => b.y >= logoBottom + 4 && b.y <= pBottom - 3);
+
+      if (!visibleBullets.length) return;
+
+      const bulletX = visibleBullets[0].x;
+      const firstBY = visibleBullets[0].y;
+      const lastBY = visibleBullets[visibleBullets.length - 1].y;
+      const turnOutY = clamp(logoBottom + 8, ly + 12, firstBY - 12);
+      const railTopY = Math.max(turnOutY + 8, firstBY - 12);
+
+      pts.push({ x: lx, y: turnOutY, r: 11 });
+      pts.push({ x: bulletX, y: railTopY, r: 10 });
+
+      visibleBullets.forEach((b) => {
+        pts.push({ x: bulletX, y: b.y, r: 5 });
+        nodes.push({ el: b.el, kind: 'exp-bullet', x: bulletX, y: b.y, railBead: false, compact: false });
+      });
+
+      // Kick back left to logoRailX before the topics row & tech badges (also at sm:pl-[54px])
+      const nextRowLogo = rows[idx + 1]?.querySelector<HTMLElement>('[data-zz-node="exp-logo"]');
+      const nextBoundaryY = nextRowLogo
+        ? nextRowLogo.getBoundingClientRect().top + nextRowLogo.getBoundingClientRect().height * 0.5 - shellRect.top - 18
+        : secBottom + 8;
+      const afterBlock = panel.querySelector<HTMLElement>('ul')?.nextElementSibling as HTMLElement | null;
+      const afterTop = afterBlock ? afterBlock.getBoundingClientRect().top - shellRect.top : lastBY + 28;
+      const returnStartY = lastBY + 4;
+      const returnEndY = Math.min(nextBoundaryY, Math.max(returnStartY + 12, Math.min(pBottom - 2, afterTop - 4)));
+
+      if (returnEndY > returnStartY + 4) {
+        pts.push({ x: bulletX, y: returnStartY, r: 9 });
+        pts.push({ x: lx, y: returnEndY, r: 12 });
+        lastY = returnEndY;
+      } else {
+        lastY = lastBY;
+      }
+    });
+
+    const exitY = Math.max(lastY + 20, secBottom - 4);
+    pts.push({ x: logoRailX, y: Math.max(lastY + 6, exitY - 14), r: 16 });
+    pts.push({ x: entryRailX, y: exitY, r: 30 });
+
+    return { id: 'work', entryY: headingY, exitY, pts, nodes };
+  };
+
+  const buildLogoRailStation = (
+    id: 'achievements' | 'education',
+    section: HTMLElement,
+    selector: string,
+    kind: 'ach-logo' | 'edu-logo',
+    shellRect: DOMRect,
+    isMobileRail: boolean,
+    mobileRailX: number,
+    entryRailX: number
+  ): StationBuildResult | null => {
+    const logoEls = [...section.querySelectorAll<HTMLElement>(selector)];
+    if (!logoEls.length) return null;
+
+    const pts: Point[] = [];
+    const nodes: StationNodeSpec[] = [];
+    const secRect = section.getBoundingClientRect();
+    const secBottom = secRect.bottom - shellRect.top;
+    const heading = section.querySelector<HTMLElement>('h2');
+    const headingY = heading
+      ? heading.getBoundingClientRect().top + 14 - shellRect.top
+      : secRect.top + 18 - shellRect.top;
+
+    if (isMobileRail) {
+      const entryTopY = heading
+        ? heading.getBoundingClientRect().top - 6 - shellRect.top
+        : secRect.top - 6 - shellRect.top;
+      pts.push({ x: mobileRailX, y: entryTopY, r: 10 });
+      pts.push({ x: mobileRailX, y: headingY + 8, r: 10 });
+      logoEls.forEach((el) => {
+        const lr = el.getBoundingClientRect();
+        nodes.push({
+          el,
+          kind,
+          x: mobileRailX,
+          y: lr.top + lr.height * 0.5 - shellRect.top,
+          railBead: true,
+          compact: true
+        });
+      });
+      const exitY = Math.max(headingY + 24, secBottom - 6);
+      pts.push({ x: mobileRailX, y: exitY, r: 16 });
+      return { id, entryY: entryTopY, exitY, pts, nodes };
+    }
+
+    const firstRect = logoEls[0].getBoundingClientRect();
+    const railX = firstRect.left + firstRect.width * 0.5 - shellRect.left;
+    const firstLogoY = firstRect.top + firstRect.height * 0.5 - shellRect.top;
+    const entryLeadY = Math.max(headingY + 12, firstLogoY - 24);
+
+    pts.push({ x: entryRailX, y: headingY, r: 28 });
+    if (firstLogoY - entryLeadY >= 12) {
+      pts.push({ x: railX, y: entryLeadY, r: 18 });
+    }
+
+    let lastY = entryLeadY;
+    logoEls.forEach((el) => {
+      const lr = el.getBoundingClientRect();
+      const ly = lr.top + lr.height * 0.5 - shellRect.top;
+      pts.push({ x: railX, y: ly, r: kind === 'edu-logo' ? 12 : 8 });
+      nodes.push({ el, kind, x: railX, y: ly, railBead: false, compact: false });
+      lastY = ly;
+    });
+
+    // Drop straight down past the final entry's prose before peeling left into the gutter
+    const tailDropY = Math.max(lastY + 24, secBottom - 14);
+    const exitY = Math.max(tailDropY + 16, secBottom + 6);
+    pts.push({ x: railX, y: tailDropY, r: 14 });
+    pts.push({ x: entryRailX, y: exitY, r: 28 });
+
+    return { id, entryY: headingY, exitY, pts, nodes };
+  };
+
+  const recomputeGeometry = (suppressStationBurst = false) => {
     clearKissStates();
     clearWaypoints();
 
@@ -536,6 +950,10 @@ export function initScrollZigZag(): void {
     syncFilterMode(width);
 
     const cx = width * 0.5;
+    let contentLeft = cx - 336;
+    if (mainContent) {
+      contentLeft = mainContent.getBoundingClientRect().left - shellRect.left;
+    }
 
     // Originate directly from the Hero circular portrait's bottom-rim socket
     if (startAnchor) {
@@ -567,7 +985,6 @@ export function initScrollZigZag(): void {
     let amplitude = 0;
     if (width >= 768 && mainContent) {
       const mainRect = mainContent.getBoundingClientRect();
-      const contentLeft = mainRect.left - shellRect.left;
       const contentRight = mainRect.right - shellRect.left;
       const contentHalf = Math.max(cx - contentLeft, contentRight - cx);
       const gMin = contentHalf + 16;
@@ -591,10 +1008,17 @@ export function initScrollZigZag(): void {
           amplitude = Math.min(width * 0.44, 310);
         }
       } else {
-        // Phones: swing out to the page margins so the path stays visible around cards.
+        // Phones/narrow tablets: swing out to the page margins so the path stays visible around cards.
         amplitude = Math.max(40, cx - 14);
       }
     }
+
+    const isMobileRail = width < 640;
+    const mobileRailX = Math.max(10, Math.round(contentLeft - 11));
+    const sideToX = (side: -1 | 1, reach: number) =>
+      useGutter
+        ? cx + side * (gutterMin + amplitude * reach)
+        : cx + side * amplitude * reach;
 
     // Graceful peel-off straight downward from portrait rim before the unique swings
     const dropLen = clamp(span * dropFactor, 42, 108);
@@ -603,58 +1027,105 @@ export function initScrollZigZag(): void {
     const zigEnd = endY - tailLen;
     const zigSpan = Math.max(180, zigEnd - zigStart);
 
-    // Resolve the route: anchor stops follow their real section headings; fillers
-    // sit between anchors so expanding/collapsing content keeps the path attached.
+    // Resolve the route: Experience, Achievements & Education build deterministic rails;
+    // every other section and gap swings randomly.
     const anchorRatios = computeAnchorRatios(zigStart, zigSpan, shellRect);
-    const effectiveStops: EffectiveStop[] = [];
     const waypointAnchors: Array<{ el: HTMLElement; y: number }> = [];
-
-    if (sectionAnchors.length) {
-      let prevRatio = 0;
-      sectionAnchors.forEach((anchor, i) => {
-        const ratio = anchorRatios[i];
-        if (anchor.fillerBefore && ratio - prevRatio > 0.035) {
-          const fy = prevRatio + (ratio - prevRatio) * (0.32 + anchor.fillerBefore.bias * 0.36);
-          effectiveStops.push({
-            yRatio: clamp(fy, prevRatio + 0.012, ratio - 0.012),
-            side: anchor.fillerBefore.side,
-            reach: anchor.fillerBefore.reach
-          });
-        }
-        effectiveStops.push({ yRatio: ratio, side: anchor.side, reach: anchor.reach, anchor: anchor.el });
-        waypointAnchors.push({ el: anchor.el, y: zigStart + ratio * zigSpan });
-        prevRatio = ratio;
-      });
-      if (tailFiller && 1 - prevRatio > 0.035) {
-        const fy = prevRatio + (1 - prevRatio) * 0.42;
-        effectiveStops.push({
-          yRatio: clamp(fy, prevRatio + 0.012, 0.985),
-          side: tailFiller.side,
-          reach: tailFiller.reach
-        });
-      }
-    } else {
-      effectiveStops.push(...fallbackStops);
-    }
-
+    const collectedNodes: StationNodeSpec[] = [];
     const pts: Point[] = [
       { x: startX, y: startY },
       { x: startX, y: zigStart }
     ];
 
-    for (let i = 0; i < effectiveStops.length; i++) {
-      const stop = effectiveStops[i];
-      const y = zigStart + stop.yRatio * zigSpan;
-      const x = useGutter
-        ? cx + stop.side * (gutterMin + amplitude * stop.reach)
-        : cx + stop.side * amplitude * stop.reach;
-      pts.push({ x, y });
+    if (sectionAnchors.length) {
+      let prevRatio = 0;
+      let prevY = zigStart;
+      sectionAnchors.forEach((anchor, i) => {
+        const ratio = anchorRatios[i];
+        const yAnchor = zigStart + ratio * zigSpan;
+        const id = anchor.el.id;
+        const station = isStationId(id);
+
+        if (anchor.fillerBefore && ratio - prevRatio > 0.035) {
+          const fy = prevRatio + (ratio - prevRatio) * (0.32 + anchor.fillerBefore.bias * 0.36);
+          const fillerY = zigStart + clamp(fy, prevRatio + 0.012, ratio - 0.012) * zigSpan;
+          // Skip cramped filler right before a station so entry curves stay clean
+          const minClear = station ? 52 : 16;
+          if (fillerY - prevY > 24 && yAnchor - fillerY > minClear) {
+            pts.push({ x: sideToX(anchor.fillerBefore.side, anchor.fillerBefore.reach), y: fillerY });
+            prevY = fillerY;
+          }
+        }
+
+        if (station) {
+          const entryRailX = useGutter
+            ? sideToX(-1, anchor.reach)
+            : mobileRailX;
+          const built =
+            id === 'work'
+              ? buildWorkStation(anchor.el, shellRect, isMobileRail, mobileRailX, entryRailX)
+              : id === 'achievements'
+                ? buildLogoRailStation(
+                    'achievements',
+                    anchor.el,
+                    '[data-zz-node="ach-logo"]',
+                    'ach-logo',
+                    shellRect,
+                    isMobileRail,
+                    mobileRailX,
+                    entryRailX
+                  )
+                : buildLogoRailStation(
+                    'education',
+                    anchor.el,
+                    '[data-zz-node="edu-logo"]',
+                    'edu-logo',
+                    shellRect,
+                    isMobileRail,
+                    mobileRailX,
+                    entryRailX
+                  );
+
+          if (built) {
+            built.pts.forEach((p) => {
+              if (p.y > prevY + 2 && p.y < zigEnd - 8) {
+                pts.push(p);
+                prevY = p.y;
+              }
+            });
+            collectedNodes.push(...built.nodes);
+            waypointAnchors.push({ el: anchor.el, y: yAnchor });
+            prevRatio = clamp((prevY - zigStart) / zigSpan, ratio, 0.985);
+            return;
+          }
+        }
+
+        const x = sideToX(anchor.side, anchor.reach);
+        pts.push({ x, y: yAnchor });
+        waypointAnchors.push({ el: anchor.el, y: yAnchor });
+        prevRatio = ratio;
+        prevY = yAnchor;
+      });
+
+      if (tailFiller && 1 - prevRatio > 0.035) {
+        const fy = prevRatio + (1 - prevRatio) * 0.42;
+        const tailY = zigStart + clamp(fy, prevRatio + 0.012, 0.985) * zigSpan;
+        if (tailY > prevY + 22 && zigEnd - tailY > 20) {
+          pts.push({ x: sideToX(tailFiller.side, tailFiller.reach), y: tailY });
+        }
+      }
+    } else {
+      for (let i = 0; i < fallbackStops.length; i++) {
+        const stop = fallbackStops[i];
+        const y = zigStart + stop.yRatio * zigSpan;
+        pts.push({ x: sideToX(stop.side, stop.reach), y });
+      }
     }
 
     pts.push({ x: endX, y: zigEnd });
     pts.push({ x: endX, y: endY });
 
-    const cornerRadius = (width < 640 ? 40 : 78) * cornerRatio;
+    const cornerRadius = (width < 640 ? 34 : 78) * cornerRatio;
     const d = buildRoundedZigZagPath(pts, cornerRadius);
 
     trailPaths.forEach((p) => p.setAttribute('d', d));
@@ -682,7 +1153,7 @@ export function initScrollZigZag(): void {
       })
       .filter((c) => c.bottom > startY && c.top < endY);
 
-    rebuildWaypoints(waypointAnchors);
+    rebuildWaypoints(waypointAnchors, collectedNodes);
 
     if (reduce) {
       if (startAnchor) startAnchor.dataset.detached = 'false';
@@ -694,7 +1165,7 @@ export function initScrollZigZag(): void {
       return;
     }
 
-    renderProgress(getScrollProgress());
+    renderProgress(getScrollProgress(), suppressStationBurst);
   };
 
   // Strict 1:1 scroll listener coalesced to 1 frame per paint — zero idle CPU!
@@ -734,26 +1205,92 @@ export function initScrollZigZag(): void {
     });
   };
 
-  const scheduleRecompute = () => {
+  const scheduleRecompute = (suppressStationBurst = false) => {
     if (resizeRaf) cancelAnimationFrame(resizeRaf);
     resizeRaf = requestAnimationFrame(() => {
       resizeRaf = 0;
-      recomputeGeometry();
+      recomputeGeometry(suppressStationBurst);
     });
   };
 
-  const ro = new ResizeObserver(scheduleRecompute);
+  const stopExpTracking = (settle = true) => {
+    if (expAnimRaf) {
+      cancelAnimationFrame(expAnimRaf);
+      expAnimRaf = 0;
+    }
+    if (expSettleTimer) {
+      window.clearTimeout(expSettleTimer);
+      expSettleTimer = 0;
+    }
+    expAnimating = false;
+    if (settle) scheduleRecompute(true);
+  };
+
+  const tickExpTracking = (now: number) => {
+    expAnimRaf = 0;
+    recomputeGeometry(true);
+    if (now < expAnimUntil) {
+      expAnimRaf = requestAnimationFrame(tickExpTracking);
+    } else {
+      expAnimating = false;
+      recomputeGeometry(true);
+    }
+  };
+
+  const onExpToggle = () => {
+    if (reduce) return;
+    if (expAnimRaf) {
+      cancelAnimationFrame(expAnimRaf);
+      expAnimRaf = 0;
+    }
+    if (expSettleTimer) {
+      window.clearTimeout(expSettleTimer);
+      expSettleTimer = 0;
+    }
+    expAnimating = true;
+    expAnimUntil = performance.now() + 560;
+
+    const reallyConstrained = coarse || perf.isConstrained || (perf.lowCores && perf.lowMemory);
+    if (reallyConstrained) {
+      // Avoid per-frame SVG getTotalLength() thrash on touch / constrained hardware;
+      // snap once at click and once when the 500ms accordion settles.
+      scheduleRecompute(true);
+      expSettleTimer = window.setTimeout(() => {
+        expSettleTimer = 0;
+        expAnimating = false;
+        recomputeGeometry(true);
+      }, 560);
+      return;
+    }
+
+    expAnimRaf = requestAnimationFrame(tickExpTracking);
+  };
+
+  const ro = new ResizeObserver(() => {
+    if (expAnimating) return;
+    scheduleRecompute(false);
+  });
   ro.observe(shell);
   if (mainContent) ro.observe(mainContent);
   if (footerEl) ro.observe(footerEl);
-  window.addEventListener('resize', scheduleRecompute, { passive: true, signal });
+  window.addEventListener('resize', () => scheduleRecompute(false), { passive: true, signal });
   window.addEventListener('scroll', onScroll, { passive: true, signal });
-  window.addEventListener('load', scheduleRecompute, { once: true, signal });
+  window.addEventListener('load', () => scheduleRecompute(false), { once: true, signal });
+  window.addEventListener('portfolio:exp-toggle', onExpToggle, { signal });
+  document.getElementById('work')?.addEventListener(
+    'transitionend',
+    (e) => {
+      if ((e.target as HTMLElement | null)?.classList.contains('exp-accordion') && e.propertyName === 'grid-template-rows') {
+        stopExpTracking(true);
+      }
+    },
+    { signal }
+  );
 
   if (document.fonts && document.fonts.ready) {
     document.fonts.ready
       .then(() => {
-        if (!signal.aborted) scheduleRecompute();
+        if (!signal.aborted) scheduleRecompute(false);
       })
       .catch(() => {});
   }
@@ -765,12 +1302,17 @@ export function initScrollZigZag(): void {
       if (scrollRaf) cancelAnimationFrame(scrollRaf);
       if (rippleRaf) cancelAnimationFrame(rippleRaf);
       if (resizeRaf) cancelAnimationFrame(resizeRaf);
+      if (expAnimRaf) cancelAnimationFrame(expAnimRaf);
+      if (expSettleTimer) window.clearTimeout(expSettleTimer);
       if (routeRefreshTimer) window.clearTimeout(routeRefreshTimer);
       clearKissStates();
       clearWaypoints();
       scrollRaf = 0;
       rippleRaf = 0;
       resizeRaf = 0;
+      expAnimRaf = 0;
+      expSettleTimer = 0;
+      expAnimating = false;
       routeRefreshTimer = 0;
       ro.disconnect();
       ac.abort();

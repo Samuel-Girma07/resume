@@ -257,7 +257,9 @@ const skillGroups = [
               <span class="row-meta">{edu.period}</span>
             </div>
             <div class="row-sub">{edu.institution}, {edu.location}</div>
-            <p style="font-size:8.4pt;color:#4b5563;">Relevant coursework: {edu.coursework}</p>
+            {edu.coursework && (
+              <p style="font-size:8.4pt;color:#4b5563;">Relevant coursework: {edu.coursework}</p>
+            )}
           </div>
         ))}
       </section>

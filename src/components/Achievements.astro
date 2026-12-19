@@ -51,10 +51,14 @@ const credential = profile.achievements
 
         <div class="flex flex-col sm:flex-row sm:items-center gap-4 sm:gap-5">
           <!-- Left Narrative -->
-          <div class="min-w-0 flex-1 flex flex-col gap-2">
+          <div class="relative min-w-0 flex-1 flex flex-col gap-2 sm:pl-9">
             <div class="pr-[106px] sm:pr-0">
               <div class="flex flex-wrap items-center gap-2">
-                <span class="inline-flex size-[22px] shrink-0 items-center justify-center rounded-md border border-border bg-white p-[3px]">
+                <span
+                  data-zz-node="ach-logo"
+                  data-zz-ach-id={item.id}
+                  class="inline-flex size-[22px] shrink-0 items-center justify-center rounded-md border border-border bg-white p-[3px] transition-[border-color,box-shadow] duration-300 sm:absolute sm:left-0 sm:-top-[1px] sm:size-[24px]"
+                >
                   <img
                     src={item.orgLogo}
                     alt={`${item.orgName} logo`}

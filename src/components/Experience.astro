@@ -24,7 +24,11 @@ import profile from '../data/profile.json';
             class="absolute inset-0 z-0 cursor-pointer rounded-lg"
           />
 
-          <div class="pointer-events-none shrink-0 size-10 rounded-[10px] border border-border bg-card p-0.5">
+          <div
+            data-zz-node="exp-logo"
+            data-zz-exp-id={job.id}
+            class="pointer-events-none shrink-0 size-10 rounded-[10px] border border-border bg-card p-0.5 transition-[border-color,box-shadow] duration-300"
+          >
             <div
               class="size-full rounded-[7px] flex items-center justify-center overflow-hidden p-1"
               style={`background-color: ${job.logoBg};`}
@@ -112,7 +116,12 @@ import profile from '../data/profile.json';
               <ul class="space-y-2 text-sm leading-[1.7] text-muted-foreground">
                 {job.bullets.map((b) => (
                   <li class="flex items-start gap-2.5">
-                    <span class="mt-[10px] size-1 shrink-0 bg-white/40" aria-hidden="true" />
+                    <span
+                      data-zz-node="exp-bullet"
+                      data-zz-exp-id={job.id}
+                      class="mt-[10px] size-1 shrink-0 rounded-[1px] bg-white/40 transition-[background-color,box-shadow,transform] duration-300"
+                      aria-hidden="true"
+                    />
                     <span>{b}</span>
                   </li>
                 ))}

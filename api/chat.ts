@@ -119,7 +119,7 @@ SKILLS:
 ${skills.map((s) => s.name).join(', ')}
 
 EDUCATION:
-${education.map((e) => `${e.degree}, ${e.institution} (${e.period}). Coursework: ${e.coursework}`).join('\n')}
+${education.map((e) => `${e.degree}, ${e.institution} (${e.period})${e.coursework ? `. Coursework: ${e.coursework}` : ''}`).join('\n')}
 
 CERTIFICATIONS: ${certifications.join('; ')}
 LANGUAGES: ${languages.join(', ')}`;
