@@ -266,22 +266,6 @@
       "githubUrl": "https://github.com/Samuel-Girma07/Techshop-Ethiopia"
     },
     {
-      "id": "pdf-parser-service",
-      "name": "PDF Parser & ACT GPA",
-      "subtitle": "Python Document Microservice & Kotlin Utility",
-      "year": "2026",
-      "status": "Repo",
-      "featured": false,
-      "interactiveDrawer": null,
-      "tagline": "Supporting utilities: a Python resume/document extraction service paired with a Kotlin GPA calculator built for ACT students.",
-      "description": "Lightweight Python PDF parsing backend service alongside a Kotlin GPA calculator designed for American College of Technology students.",
-      "stack": ["Python", "Kotlin", "REST API"],
-      "previewType": "code-plate",
-      "images": [],
-      "liveUrl": null,
-      "githubUrl": "https://github.com/Samuel-Girma07/pdf-parser-service"
-    },
-    {
       "id": "seizure-safety-system",
       "name": "Seizure Safety System",
       "subtitle": "Final-Year Project · Offline Seizure Detection & Care",

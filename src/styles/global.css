@@ -487,6 +487,17 @@
 .seizure-toggle[data-exploded="true"] svg {
   transform: translateY(-1px) rotate(180deg);
 }
+@media (pointer: coarse) {
+  .seizure-hud {
+    align-items: flex-end;
+  }
+  .seizure-toggle {
+    min-height: 36px;
+    padding: 0 12px 0 10px;
+    font-size: 9.5px;
+    touch-action: manipulation;
+  }
+}
 
 /* ==========================================================================
    ALX CERTIFICATE VIEWER — accessible native <dialog>
