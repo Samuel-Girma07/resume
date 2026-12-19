@@ -336,6 +336,196 @@
   }
 }
 
+/* ==========================================================================
+   SEIZURE SAFETY SYSTEM — interactive 3D exploded hardware preview
+   ========================================================================== */
+.seizure-stage {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  isolation: isolate;
+  touch-action: pan-y;
+  user-select: none;
+  -webkit-user-select: none;
+  cursor: grab;
+}
+.seizure-stage[data-mode="fallback"] {
+  cursor: default;
+  touch-action: auto;
+}
+.seizure-stage[data-dragging="true"] {
+  cursor: grabbing;
+}
+.seizure-stage:focus-visible {
+  outline: 2px solid #0f766e;
+  outline-offset: -3px;
+  border-radius: 10px;
+}
+
+.seizure-poster-frame {
+  position: absolute;
+  inset: 0.75rem 1rem 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  border-radius: 0.5rem 0.5rem 0 0;
+  border: 1px solid rgba(15, 46, 42, 0.12);
+  border-bottom: 0;
+  background: #ffffff;
+  pointer-events: none;
+  transition: opacity 380ms ease, visibility 380ms ease;
+}
+.seizure-poster {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+.seizure-stage[data-mode="3d"] .seizure-poster-frame {
+  opacity: 0;
+  visibility: hidden;
+}
+
+.seizure-canvas {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  transition: opacity 420ms ease;
+  cursor: inherit;
+  touch-action: pan-y;
+}
+.seizure-stage[data-mode="3d"] .seizure-canvas {
+  opacity: 1;
+}
+.seizure-stage[data-mode="fallback"] .seizure-canvas {
+  pointer-events: none;
+}
+
+.seizure-hud {
+  position: absolute;
+  inset-inline: 0;
+  bottom: 0;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 0 10px 8px;
+  pointer-events: none;
+  opacity: 0;
+  visibility: hidden;
+  transform: translateY(3px);
+  transition: opacity 360ms ease 120ms, transform 360ms ease 120ms, visibility 0s linear 480ms;
+}
+.seizure-stage[data-mode="3d"] .seizure-hud {
+  opacity: 1;
+  visibility: visible;
+  transform: none;
+  transition: opacity 360ms ease 120ms, transform 360ms ease 120ms, visibility 0s linear 0s;
+}
+.seizure-hint,
+.seizure-toggle {
+  font-family: var(--font-mono);
+  font-size: 9px;
+  line-height: 1;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  border-radius: 999px;
+  backdrop-filter: blur(4px);
+  -webkit-backdrop-filter: blur(4px);
+}
+.seizure-hint {
+  padding: 4px 8px;
+  color: rgba(13, 43, 38, 0.84);
+  background: rgba(255, 255, 255, 0.72);
+  border: 1px solid rgba(15, 46, 42, 0.14);
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.seizure-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  flex-shrink: 0;
+  padding: 4px 9px 4px 8px;
+  font-weight: 600;
+  color: #0f2e2a;
+  background: rgba(255, 255, 255, 0.78);
+  border: 1px solid rgba(15, 46, 42, 0.16);
+  box-shadow: 0 1px 2px rgba(15, 46, 42, 0.08);
+  cursor: pointer;
+  pointer-events: none;
+  transition: background-color 180ms ease, border-color 180ms ease, color 180ms ease, transform 160ms ease;
+}
+.seizure-stage[data-mode="3d"] .seizure-toggle {
+  pointer-events: auto;
+}
+.seizure-toggle:hover {
+  background: #ffffff;
+  border-color: rgba(15, 46, 42, 0.3);
+}
+.seizure-toggle:active {
+  transform: translateY(1px);
+}
+.seizure-toggle:focus-visible {
+  outline: 2px solid #0f766e;
+  outline-offset: 2px;
+}
+.seizure-toggle[data-exploded="true"] {
+  color: #f2f7f5;
+  background: #0f2e2a;
+  border-color: #0f2e2a;
+}
+.seizure-toggle svg {
+  transition: transform 280ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+.seizure-toggle[data-exploded="true"] svg {
+  transform: translateY(-1px) rotate(180deg);
+}
+
+/* ==========================================================================
+   ALX CERTIFICATE VIEWER — accessible native <dialog>
+   ========================================================================== */
+.certificate-dialog {
+  width: min(920px, calc(100vw - 1.25rem));
+  max-width: none;
+  max-height: calc(100dvh - 1rem);
+  margin: auto;
+  padding: 0;
+  border: 0;
+  border-radius: 18px;
+  background: transparent;
+  color: var(--foreground);
+  overflow: visible;
+}
+.certificate-dialog::backdrop {
+  background: rgba(2, 6, 12, 0.82);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+}
+.certificate-dialog[open] {
+  animation: certificateDialogIn 320ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.certificate-shell {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(255, 255, 255, 0.22) transparent;
+}
+@keyframes certificateDialogIn {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
 /* Shared dvinci.tech Social Hover Popover (top-level fixed, directional slide) */
 .social-popover {
   position: fixed;
@@ -512,6 +702,37 @@
   stroke: #ffffff;
 }
 
+/* Element-aware waypoint beads: pre-glow softly, then ping amber when the dot passes */
+.zz-waypoint-core {
+  fill: #ffffff;
+  transition: fill 500ms ease;
+}
+.zz-waypoint-core.is-hot {
+  fill: #f5b942;
+}
+.zz-waypoint-halo {
+  fill: none;
+  stroke: #f5b942;
+  stroke-width: 1.15;
+  opacity: 0;
+  transform-box: fill-box;
+  transform-origin: center;
+  pointer-events: none;
+}
+
+/* Subtle element reactions while the trail passes */
+#main-content > section h2 {
+  transition: text-shadow 480ms ease;
+}
+#main-content > section[data-zz-kiss="true"] h2 {
+  text-shadow: 0 0 26px rgba(245, 158, 11, 0.42);
+}
+.dynamic-card[data-zz-kiss="true"]:not(:hover) {
+  border-color: rgba(245, 158, 11, 0.34);
+  box-shadow: 0 0 0 1px rgba(245, 158, 11, 0.07), 0 12px 32px rgba(245, 158, 11, 0.06);
+  transition: border-color 260ms ease, box-shadow 520ms ease;
+}
+
 /* Vector-only soft glow when SVG Gaussian blur is disabled on mobile/low-core devices */
 #scroll-zigzag-svg[data-blur="off"] .zz-stroke-outer {
   stroke: rgba(255, 255, 255, 0.11);
@@ -526,9 +747,12 @@
 #scroll-zigzag-svg {
   opacity: 0.9;
 }
-@media (max-width: 639px) {
+@media (max-width: 767px) {
   #scroll-zigzag-svg {
-    opacity: 0.38;
+    opacity: 0.5;
+  }
+  #scroll-zigzag-svg .zz-stroke-main {
+    stroke-width: 1.4;
   }
 }
 
@@ -783,6 +1007,10 @@ html[data-perf="low"] #drawer-backdrop {
   backdrop-filter: none;
   -webkit-backdrop-filter: none;
 }
+html[data-perf="low"] .certificate-dialog::backdrop {
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
 html[data-perf="low"] .dynamic-card::before,
 html[data-perf="low"] .dynamic-card::after {
   display: none;
@@ -797,7 +1025,8 @@ html[data-perf="low"] .dynamic-card::after {
   .animate-nudge,
   .pop-slide-right,
   .pop-slide-left,
-  .evidence-flash {
+  .evidence-flash,
+  .certificate-dialog[open] {
     animation: none;
     opacity: 1;
     transform: none;
@@ -825,7 +1054,12 @@ html[data-perf="low"] .dynamic-card::after {
   .dynamic-card,
   .social-popover,
   .intake-node,
-  [data-magnet] {
+  [data-magnet],
+  .seizure-poster-frame,
+  .seizure-canvas,
+  .seizure-hud,
+  .seizure-toggle,
+  .seizure-toggle svg {
     transition-duration: 0.01ms;
   }
 }

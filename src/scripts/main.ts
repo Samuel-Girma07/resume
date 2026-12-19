@@ -2,6 +2,7 @@ import { applyPerfDataset, getPerfProfile } from './perf';
 import { initFlickeringGrids, initHalftoneFields } from './canvases';
 import { initSocialPopover } from './popover';
 import { initSkillsTracer } from './skills';
+import { initCredentialDialog } from './credential';
 import { initScrollZigZag } from './zigzag';
 import {
   initMagnetButtons,
@@ -793,7 +794,7 @@ function initToastAndPalette() {
   const localFallbackAnswer = (q: string): string => {
     const low = q.toLowerCase();
     if (/alx|hack|inclusive|access|shadow|wcag|playwright/.test(low)) {
-      return 'Samuel placed Top 3 at the 2026 ALX Accessibility Hackathon with Team Pixel. His team built Inclusive Access, a lightweight plugin that adds 6 Ethiopian languages, voice controls, and keyboard accessibility to any website in two lines of code. Live: https://inclusive-access.onrender.com/site/';
+      return 'Samuel placed Top 3 at the 2026 ALX Accessibility Hackathon with Team Pixel and holds a Certificate of Participation from the two-day event. His team built Inclusive Access, a lightweight plugin that adds 6 Ethiopian languages, voice controls, and keyboard accessibility to any website in two lines of code. Live: https://inclusive-access.onrender.com/site/';
     }
     if (/intake|hiring|rabbitmq|ollama|onnx|ats|ranking|formula/.test(low)) {
       return 'Samuel co-built a private hiring tool that collects applications from email and job boards, reads resumes locally for privacy, and helps recruiters rank candidates fairly with transparent controls and overrides.';
@@ -944,6 +945,87 @@ function lazyInitFooterTopography() {
   window.addEventListener('pagehide', () => io.disconnect(), { once: true });
 }
 
+/* ==========================================================================
+   LAZY 3D: Seizure Safety System procedural exploded armband preview
+   ========================================================================== */
+function lazyInitSeizureArmband() {
+  const root = document.querySelector<HTMLElement>('[data-seizure-preview]');
+  if (!root) return;
+
+  const fallback = () => {
+    root.dataset.mode = 'fallback';
+  };
+
+  const perf = getPerfProfile();
+  const isLowEnd = perf.lowCores && perf.lowMemory;
+  if (perf.reducedMotion || perf.isConstrained || perf.saveData || perf.slowNetwork || isLowEnd) {
+    fallback();
+    return;
+  }
+
+  let started = false;
+  let dispose: (() => void) | null = null;
+
+  // Probe WebGL2 only once the card nears the viewport, so the initial page
+  // load never creates a WebGL context or downloads the Three.js chunk.
+  const supportsWebGL2 = (): boolean => {
+    try {
+      const probe = document.createElement('canvas');
+      const gl = probe.getContext('webgl2');
+      if (!gl) return false;
+      gl.getExtension('WEBGL_lose_context')?.loseContext();
+      return true;
+    } catch {
+      return false;
+    }
+  };
+
+  const load = () => {
+    if (started) return;
+    started = true;
+    if (!supportsWebGL2()) {
+      fallback();
+      return;
+    }
+    import('./seizure/scene')
+      .then(({ mountSeizureArmband }) => {
+        const handle = mountSeizureArmband(root, () => {
+          dispose = null;
+        });
+        dispose = handle.dispose;
+      })
+      .catch(() => {
+        fallback();
+      });
+  };
+
+  if (!('IntersectionObserver' in window)) {
+    load();
+    return;
+  }
+
+  const io = new IntersectionObserver(
+    (entries) => {
+      if (entries.some((e) => e.isIntersecting)) {
+        io.disconnect();
+        load();
+      }
+    },
+    { rootMargin: '360px 0px' }
+  );
+  io.observe(root);
+  window.addEventListener(
+    'pagehide',
+    (e) => {
+      if (e.persisted) return; // keep the 3D scene alive for bfcache restores
+      io.disconnect();
+      dispose?.();
+      dispose = null;
+    },
+    { once: true }
+  );
+}
+
 document.addEventListener('DOMContentLoaded', () => {
   applyPerfDataset();
   initSectionIndex();
@@ -959,8 +1041,10 @@ document.addEventListener('DOMContentLoaded', () => {
   initDynamicCards();
   initCountUps();
   initHeatmapTooltips();
+  initCredentialDialog();
   initFlickeringGrids();
   initHalftoneFields();
   lazyInitFooterTopography();
+  lazyInitSeizureArmband();
   initScrollZigZag();
 });

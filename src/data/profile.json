@@ -102,7 +102,19 @@
       "ticket": { "label": "TOP 3", "value": "ALX '26" },
       "description": "Built an accessible sign-up and job-search plugin embedding in two lines of code—6 Ethiopian languages, voice I/O, Shadow DOM isolation, 150+ Playwright tests, and WCAG 2.2 AA compliance.",
       "tags": ["Web Components", "Shadow DOM", "Node.js", "Docker", "Playwright", "WCAG 2.2 AA"],
-      "previewType": "inclusive-widget",
+      "previewType": "certificate",
+      "certificate": {
+        "label": "Certificate of Participation",
+        "title": "Accessibility Hackathon 2026",
+        "issuer": "ALX Ethiopia | Sand Technologies",
+        "signer": "Mirafe Gebriel Marcos",
+        "signerRole": "Country General Manager",
+        "year": "2026",
+        "preview": "/certificates/alx-accessibility-hackathon-2026-participation.webp",
+        "pdf": "/certificates/alx-accessibility-hackathon-2026-participation.pdf",
+        "alt": "ALX Accessibility Hackathon 2026 Certificate of Participation presented to Samuel Girma, signed by Mirafe Gebriel Marcos, Country General Manager at ALX Ethiopia | Sand Technologies.",
+        "summary": "Presented to Samuel Girma for taking part in the two-day Accessibility Hackathon 2026 — building solutions that remove digital barriers for persons with disabilities, refugees, displaced persons, and returnees across Ethiopia."
+      },
       "links": [
         { "label": "Live Demo", "href": "https://inclusive-access.onrender.com/site/" },
         { "label": "GitHub", "href": "https://github.com/newal-dev/inclusive-access" }
@@ -280,8 +292,8 @@
       "tagline": "Currently building a low-cost wearable armband and offline Amharic app that detects seizures and guides family and bystanders through care — before, during, and after.",
       "description": "Final-year project in progress: a low-cost, offline-first seizure safety system for Ethiopia pairing a wearable armband prototype (ESP8266/ESP32 + MPU6050, five-gate detection algorithm, GPS + SMS alerts) with an Amharic-first patient and caregiver app. The app covers pre-seizure warnings, Amharic Bystander Mode with voice guidance, recovery support, smart family escalation, doctor action plans, and seizure history reports. A breadboard prototype is working on the bench; next steps are wrist and upper-arm data collection and comparing a TinyML model against the five-gate baseline.",
       "stack": ["ESP8266 / ESP32", "MPU6050", "TinyML", "Amharic UI", "Offline-First"],
-      "previewType": "screenshots",
-      "images": ["/projects/seizure-wearable.webp", "/projects/seizure-exploded.webp"],
+      "previewType": "seizure-3d",
+      "images": ["/projects/seizure-exploded.webp"],
       "liveUrl": null,
       "githubUrl": null
     }

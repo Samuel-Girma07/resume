@@ -68,7 +68,13 @@ function buildServerSystemPrompt(): string {
     .join('\n');
 
   const achText = achievements
-    .map((a) => `- ${a.title} (${a.placement}, ${a.year}): ${a.description}`)
+    .map((a) => {
+      const cert =
+        'certificate' in a && a.certificate
+          ? ` Certificate: ${a.certificate.label} for ${a.certificate.title} (${a.certificate.year}), issued by ${a.certificate.issuer}, signed by ${a.certificate.signer}, ${a.certificate.signerRole} (${a.certificate.summary})`
+          : '';
+      return `- ${a.title} (${a.placement}, ${a.year}): ${a.description}${cert}`;
+    })
     .join('\n');
 
   const projText = projects

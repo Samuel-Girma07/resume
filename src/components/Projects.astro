@@ -37,7 +37,7 @@ const fallbackTone = { halftone: 'project', mediaBg: 'bg-[#0e0c0b]' };
       >
         {/* Top Media / HalftoneField Hover-Reveal Header (inset so bloom rims frame) */}
         <div
-          data-slide-zone={proj.images.length > 1 ? 'true' : undefined}
+          data-slide-zone={proj.previewType === 'screenshots' && proj.images.length > 1 ? 'true' : undefined}
           data-open-drawer={proj.interactiveDrawer || undefined}
           role={proj.interactiveDrawer ? 'button' : undefined}
           tabindex={proj.interactiveDrawer ? 0 : undefined}
@@ -51,18 +51,60 @@ const fallbackTone = { halftone: 'project', mediaBg: 'bg-[#0e0c0b]' };
             class="absolute inset-0 size-full pointer-events-none"
           />
 
+          {isSeizure ? (
+            <div
+              class="seizure-stage"
+              data-seizure-preview
+              data-mode="fallback"
+              role="group"
+              aria-label={`${proj.name} hardware prototype preview`}
+            >
+              <div class="seizure-poster-frame">
+                <img
+                  src={proj.images[0]}
+                  alt={`${proj.name} exploded hardware prototype render: top shell, ESP board, MPU6050, LiPo battery, buzzer, bottom shell and woven strap`}
+                  width="1280"
+                  height="853"
+                  loading="lazy"
+                  decoding="async"
+                  class="seizure-poster"
+                />
+              </div>
+              <canvas class="seizure-canvas" data-seizure-canvas aria-hidden="true" />
+              <div class="seizure-hud">
+                <span class="seizure-hint" data-seizure-hint>Drag to orbit</span>
+                <button
+                  type="button"
+                  class="seizure-toggle"
+                  data-seizure-toggle
+                  data-exploded="false"
+                  title="Toggle exploded view"
+                >
+                  <svg class="size-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M12 3 3 7.5 12 12l9-4.5L12 3Z" />
+                    <path d="m3 12 9 4.5 9-4.5" />
+                    <path d="m3 16.5 9 4.5 9-4.5" />
+                  </svg>
+                  <span data-seizure-toggle-label>Explode</span>
+                </button>
+              </div>
+              <p id="seizure-3d-help" class="sr-only">
+                Interactive 3D exploded view of the wearable armband prototype. Drag or use the arrow keys to orbit. To switch between exploded and assembled views, click the model, press Enter or Space, or use the Explode button.
+              </p>
+            </div>
+          ) : (
           <div class="project-frame relative z-10 flex size-full items-end justify-center px-4 pt-3">
             {proj.previewType === 'screenshots' && proj.images[0] && (
-              <div class={`size-full overflow-hidden rounded-t-lg border border-b-0 ${isSeizure ? 'border-[#0f2e2a]/12 bg-white' : 'border-white/15 bg-black'}`}>
+              <div class="size-full overflow-hidden rounded-t-lg border border-b-0 border-white/15 bg-black">
                 <img
                   data-slide-img
                   src={proj.images[0]}
-                  alt={isSeizure ? `${proj.name} hardware prototype preview` : `${proj.name} interface preview`}
-                  width={isSeizure ? 1280 : 640}
-                  height={isSeizure ? 853 : 360}
+                  alt={`${proj.name} interface preview`}
+                  width="640"
+                  height="360"
                   loading="lazy"
                   decoding="async"
-                  class={`size-full transition-opacity duration-200 ${isSeizure ? 'object-contain' : 'object-cover object-top'}`}
+                  class="size-full object-cover object-top"
                 />
               </div>
             )}
@@ -220,9 +262,10 @@ const fallbackTone = { halftone: 'project', mediaBg: 'bg-[#0e0c0b]' };
               </div>
             )}
           </div>
+          )}
 
           {/* Anchored Outside .project-frame: Touch-Friendly Multi-Screenshot Scrub Segments */}
-          {proj.images.length > 1 && (
+          {!isSeizure && proj.images.length > 1 && (
             <div
               class="absolute inset-x-4 bottom-0 z-20 flex gap-1.5"
               role="group"
@@ -235,10 +278,10 @@ const fallbackTone = { halftone: 'project', mediaBg: 'bg-[#0e0c0b]' };
                   data-slide-src={src}
                   data-active={sIdx === 0 ? 'true' : 'false'}
                   aria-pressed={sIdx === 0 ? 'true' : 'false'}
-                  aria-label={`View ${proj.name} ${isSeizure ? 'preview' : 'screenshot'} ${sIdx + 1}`}
+                  aria-label={`View ${proj.name} screenshot ${sIdx + 1}`}
                   class="group/seg flex-1 cursor-pointer py-3 -my-1.5 flex items-center"
                 >
-                  <span class={`block h-[3px] w-full rounded-full transition-colors ${isSeizure ? 'bg-[#0f2e2a]/20 group-hover/seg:bg-[#0f2e2a]/45 group-data-[active=true]/seg:bg-[#0f766e]' : 'bg-white/30 group-hover/seg:bg-white/70 group-data-[active=true]/seg:bg-amber-400'}`} />
+                  <span class="block h-[3px] w-full rounded-full transition-colors bg-white/30 group-hover/seg:bg-white/70 group-data-[active=true]/seg:bg-amber-400" />
                 </button>
               ))}
             </div>
