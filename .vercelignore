@@ -4,7 +4,7 @@
 node_modules
 test-*.js
 preview-*.html
-scripts
+/scripts/
 README.md
 *.md
 .env
