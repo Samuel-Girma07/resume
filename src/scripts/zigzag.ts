@@ -114,6 +114,7 @@ export function initScrollZigZag(): void {
   const startAnchor = document.getElementById('zz-start-anchor');
   const dockAnchor = document.getElementById('terrain-dock-anchor');
   const mainContent = document.getElementById('main-content');
+  const footerEl = document.getElementById('footer-topography');
 
   if (!shell || !svg || !pathOuter || !pathMid || !pathMain || !pathCore || !dotGroup) {
     return;
@@ -514,7 +515,17 @@ export function initScrollZigZag(): void {
 
     const shellRect = shell.getBoundingClientRect();
     const width = Math.max(1, Math.round(shellRect.width));
-    const height = Math.max(1, Math.round(shell.scrollHeight));
+    // Measure real content height from the footer (or collapse SVG during fallback measure)
+    // so #scroll-zigzag-svg can never ratchet shell.scrollHeight upward after content shrinks.
+    let height: number;
+    if (footerEl) {
+      height = Math.max(1, Math.ceil(footerEl.getBoundingClientRect().bottom - shellRect.top));
+    } else {
+      const prevHeight = svg.style.height;
+      svg.style.height = '0px';
+      height = Math.max(1, Math.round(shell.scrollHeight));
+      svg.style.height = prevHeight;
+    }
 
     svg.setAttribute('width', String(width));
     svg.setAttribute('height', String(height));
@@ -733,6 +744,8 @@ export function initScrollZigZag(): void {
 
   const ro = new ResizeObserver(scheduleRecompute);
   ro.observe(shell);
+  if (mainContent) ro.observe(mainContent);
+  if (footerEl) ro.observe(footerEl);
   window.addEventListener('resize', scheduleRecompute, { passive: true, signal });
   window.addEventListener('scroll', onScroll, { passive: true, signal });
   window.addEventListener('load', scheduleRecompute, { once: true, signal });

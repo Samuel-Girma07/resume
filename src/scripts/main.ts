@@ -111,7 +111,8 @@ function initAccordions() {
     btn.addEventListener('click', () => {
       const id = btn.dataset.expToggle;
       const panel = document.getElementById(`exp-panel-${id}`);
-      const chevron = btn.querySelector('[data-exp-chevron]');
+      const row = btn.closest('[data-exp-id]');
+      const chevron = row?.querySelector('[data-exp-chevron]');
       if (!panel) return;
       const next = panel.dataset.open !== 'true';
       panel.dataset.open = String(next);
@@ -803,7 +804,7 @@ function initToastAndPalette() {
       return 'At Vintage Technologies PLC (Jul 2026 – Present), Samuel builds interfaces and permissions for Emebet Academy—a learning platform used by five types of users, featuring dashboards, live alerts, protected videos, and flexible per-user access controls.';
     }
     if (/qa|quick delivery|test/.test(low)) {
-      return 'Samuel handled manual testing for the Quick Delivery logistics app, running 76 test scenarios across the business portal and mobile apps to catch bugs before launch.';
+      return 'At Vintage Technologies PLC, Samuel ran confidential pre-release manual QA across the Quick Delivery logistics suite—covering the Admin Dashboard (Field Operations, live & quick orders, trips, riders, businesses, emergency alerts, public tracking & MFA/RBAC), Business Portal (auth, onboarding, menu, live orders, history & notifications), and Customer & Driver mobile apps. Internal test plans and defect logs remain private under NDA.';
     }
     if (/hukm|law|rag|pgvector/.test(low)) {
       return 'HUKM (https://hukm-et.vercel.app/) is a bilingual legal assistant for the Ethiopian Criminal Code that breaks down scenarios and answers questions with citations to real law articles.';

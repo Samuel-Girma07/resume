@@ -45,15 +45,15 @@
       "location": "Addis Ababa, Ethiopia",
       "period": "Jul 2026 - Present",
       "badge": { "label": "Ongoing", "tone": "ongoing" },
-      "defaultOpen": true,
+      "defaultOpen": false,
       "bullets": [
         "Built 5-role Emebet Academy LMS workflows with Recharts analytics dashboards and real-time Socket.IO notifications.",
         "Implemented protected media interfaces: AES-128 HLS token-authorized video playback and a share-link-resistant PDF viewer.",
         "Extended NestJS 10, PostgreSQL, TypeORM, and Redis RBAC with versioned account overrides, explicit-deny rules, 4-way permission diff, and targeted cache invalidation.",
         "Engineered transactional workflows (quiz retries, waivers, verifiable certificates, payout approvals) and hardened JWT session handling, resets, and module-wide guards.",
-        "Owned manual QA on Quick Delivery logistics: Field Operations admin track, 76-case business-portal pack, and mobile RBAC/OTP sign-off."
+        "Owned confidential manual QA on the Quick Delivery logistics suite: Admin Dashboard Field Operations track & MFA/RBAC checks, Business Portal core ordering flows, and Customer & Driver mobile apps (specific test packs & findings under NDA)."
       ],
-      "topics": ["Multi-Role LMS UI", "RBAC 4-Way Diff", "Redis Invalidation", "AES-128 HLS", "76-Case QA"],
+      "topics": ["Multi-Role LMS UI", "RBAC 4-Way Diff", "Redis Invalidation", "AES-128 HLS", "Multi-App QA"],
       "tech": [
         { "name": "Next.js", "icon": "/icons/skills/nextjs.svg", "mono": true },
         { "name": "React", "icon": "/icons/skills/react.svg" },
@@ -123,14 +123,14 @@
     {
       "id": "quick-delivery-qa",
       "title": "Quick Delivery Logistics QA",
-      "placement": "Field Operations Track Lead",
-      "subtitle": "Vintage Technologies PLC · Production Sign-Off",
+      "placement": "Field Ops & Multi-App QA",
+      "subtitle": "Vintage Technologies PLC · Confidential · Pre-Release Sign-Off",
       "year": "2026",
       "orgLogo": "/logos/vintage-icon.png",
       "orgName": "Vintage Technologies PLC",
-      "ticket": { "label": "QA PACK", "value": "76 CASES" },
-      "description": "Owned manual QA across the Field Operations admin dashboard (live orders, trips, riders, businesses, emergency alerts), executed a 76-case business-portal test pack, and validated customer & driver mobile apps for role-based access, OTP login, and input edge cases before production launch.",
-      "tags": ["Manual & Functional QA", "RBAC Testing", "Mobile OTP", "Bug Reporting"],
+      "ticket": { "label": "NDA · QA", "value": "QA '26" },
+      "description": "Executed confidential end-to-end manual QA across the Quick Delivery logistics suite ahead of production launch: Admin Dashboard (Field Operations, live & quick orders, trips, riders, businesses, emergency alerts, public tracking & joint MFA/RBAC checks), Business Portal (auth, onboarding, menu management, live orders, order history & notifications), and Customer & Driver mobile apps (auth/OTP, ordering & checkout, courier dispatch, verification, earnings, SOS & edge-case checks). Internal test plans, scripts, and defect logs remain private under NDA.",
+      "tags": ["Manual & Functional QA", "MFA & RBAC", "Web & Mobile Flows", "Pre-Release Sign-Off"],
       "previewType": "qa-ledger",
       "links": [
         { "label": "Vintage Technologies", "href": "https://vintechplc.com" }
