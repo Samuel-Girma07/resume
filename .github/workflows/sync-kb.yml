@@ -3,7 +3,7 @@ name: Sync GitHub Activity & Curated Repos
 on:
   workflow_dispatch:
   schedule:
-    - cron: '0 0 1 * *' # Monthly on the 1st
+    - cron: '0 0 * * *' # Daily at 00:00 UTC
 
 jobs:
   sync:
@@ -71,11 +71,21 @@ jobs:
             if (!res.ok) throw new Error(`GitHub contributions error: ${res.status}`);
             const html = await res.text();
             const mTot = html.match(/([\d,]+)\s+contributions?\s+in the last year/i);
-            const matches = [...html.matchAll(/data-date="(\d{4}-\d{2}-\d{2})"[^>]*data-level="(\d)"/g)];
-            if (matches.length < 300) throw new Error('Unexpected contribution markup');
-            const days = matches
-              .map((m) => ({ date: m[1], level: Number(m[2]) }))
-              .sort((a, b) => a.date.localeCompare(b.date));
+            // Parse each contribution cell tag so attribute order and quote style do not matter.
+            const byDate = new Map();
+            const tagRe = /<[^>]*\bdata-date=["']\d{4}-\d{2}-\d{2}["'][^>]*>/gi;
+            let tagMatch;
+            while ((tagMatch = tagRe.exec(html)) !== null) {
+              const tag = tagMatch[0];
+              const date = tag.match(/\bdata-date=["'](\d{4}-\d{2}-\d{2})["']/i);
+              const level = tag.match(/\bdata-level=["'](\d+)["']/i);
+              if (!date || !level) continue;
+              byDate.set(date[1], Math.max(0, Math.min(4, Number(level[1]))));
+            }
+            if (byDate.size < 300) throw new Error('Unexpected contribution markup');
+            const days = [...byDate.entries()]
+              .sort((a, b) => a[0].localeCompare(b[0]))
+              .map(([date, level]) => ({ date, level }));
             const total = mTot ? Number(mTot[1].replace(/,/g, '')) : days.filter((d) => d.level > 0).length;
             fs.writeFileSync(
               'src/data/github-activity.json',

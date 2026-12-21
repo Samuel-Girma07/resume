@@ -21,6 +21,7 @@ const SCULPT_SIZE = 256;
 const SCULPT_SPAN = 48;
 const SUN = new Float32Array([-0.81, 0.58, -0.02]);
 const MARKER_SPACING = 1.35;
+const MAX_PICK_STEPS = 72;
 
 const COMMON = `
 precision highp float;
@@ -602,7 +603,7 @@ export function initFooterTopography(): void {
   const reduce = perf.reducedMotion;
   const isSmallScreen = () => window.innerWidth < 640;
   const isLowPower = () =>
-    isSmallScreen() || perf.isLowPower;
+    isSmallScreen() || perf.isLowPower || softwareGpu;
 
   // Gracefully use lightweight SVG contours on constrained devices, save-data, or 2G connections
   if (perf.isConstrained || perf.saveData) {
@@ -627,10 +628,16 @@ export function initFooterTopography(): void {
     return;
   }
 
+  const debugInfo = gl.getExtension('WEBGL_debug_renderer_info');
+  const rendererName = debugInfo
+    ? String(gl.getParameter(debugInfo.UNMASKED_RENDERER_WEBGL) || '')
+    : '';
+  const softwareGpu = /swiftshader|llvmpipe|softpipe|software|basic render/i.test(rendererName);
+
   const floatTargets = !!gl.getExtension('EXT_color_buffer_float');
   const terrain = link(gl, terrainVertex(floatTargets), terrainFragment(floatTargets));
   let fieldProgram = floatTargets ? link(gl, FULLSCREEN, FIELD) : null;
-  let sculptProgram = floatTargets && isFine && !isSmallScreen()
+  let sculptProgram = floatTargets && isFine && !isSmallScreen() && !softwareGpu
     ? link(gl, FULLSCREEN, SCULPT)
     : null;
   const downProgram = link(gl, FULLSCREEN, DOWNSAMPLE);
@@ -747,7 +754,8 @@ export function initFooterTopography(): void {
   const pulseData = new Float32Array(MAX_PULSES * 4);
   const pulses: Array<{ x: number; z: number; age: number }> = [];
   const pointer = { x: 0, y: 0, inside: false };
-  const view = { width: 1, height: 1, ratio: 1, cell: 0.06, cellKey: '' };
+  const view = { width: 1, height: 1, ratio: 1, cell: 0.06, cellDirty: true };
+  const quality = { level: 0, acc: 0, frames: 0, lastSample: 0 };
 
   const darkColor = new Float32Array([0.97, 0.97, 0.98]); // pure white / soft pearl
 
@@ -776,26 +784,29 @@ export function initFooterTopography(): void {
   let last = 0;
   let visible = false;
   let quiet = 0;
+  let frameIndex = 0;
+  let pointerMoved = false;
 
   const params = () => {
     const mobile = isSmallScreen();
     const lowPower = isLowPower();
+    const lite = quality.level > 0;
     return {
       tilt: mobile ? 25 : 27,
       elevation: mobile ? 0.85 : 0.96,
       foreground: 0.16,
       scale: mobile ? 1.15 : 1.05,
       detail: lowPower ? 0.25 : 0.34,
-      lineCount: mobile ? 12 : 17,
+      lineCount: mobile ? 12 : lite ? 14 : 17,
       lineWidth: mobile ? 1.05 : 1.08,
       fog: mobile ? 0.45 : 0.4,
       speed: 0.14,
       morph: 0.13,
-      // Skip 7-pass bloom FBO pipeline on mobile / low-core hardware for silky performance everywhere
-      glow: lowPower ? 0 : 0.5,
-      maxCells: mobile ? 42000 : lowPower ? 65000 : 105000,
-      dprCap: lowPower || window.innerWidth < 1024 ? 1 : perf.dprCap,
-      minFrameMs: lowPower ? 33 : 0 // ~30fps atmospheric cap on mobile/low-core devices
+      // Skip the bloom FBO pipeline on mobile, low-core and software-rendered hardware
+      glow: lowPower || lite ? 0 : 0.5,
+      maxCells: mobile ? 36000 : lowPower ? 46000 : lite ? 52000 : 78000,
+      dprCap: lowPower || lite || window.innerWidth < 1024 ? 1 : Math.min(perf.dprCap, 1.25),
+      minFrameMs: lowPower || lite ? 33 : 0 // ~30fps atmospheric cap on mobile/low-core devices
     };
   };
 
@@ -853,13 +864,13 @@ export function initFooterTopography(): void {
     };
     let distance = NEAR;
     let gap = above(distance);
-    for (let i = 0; i < 120 && distance < FAR * 0.5; i++) {
+    for (let i = 0; i < MAX_PICK_STEPS && distance < FAR * 0.5; i++) {
       const next = distance + Math.max(0.03, gap * 0.45);
       const val = above(next);
       if (val < 0) {
         let lo = distance;
         let hi = next;
-        for (let k = 0; k < 8; k++) {
+        for (let k = 0; k < 6; k++) {
           const mid = (lo + hi) * 0.5;
           if (above(mid) < 0) hi = mid;
           else lo = mid;
@@ -932,9 +943,8 @@ export function initFooterTopography(): void {
     const fadeStart = fadeEnd * 0.7 + (bottom * 0.7 - fadeEnd * 0.7) * s.fog;
     const box = footprint(cam, s, fadeEnd);
 
-    const cellKey = `${view.width}x${view.height}@${view.ratio}|${Math.round(s.tilt)}`;
-    if (cellKey !== view.cellKey) {
-      view.cellKey = cellKey;
+    if (view.cellDirty) {
+      view.cellDirty = false;
       const focal = (view.height * view.ratio * 0.5) / lens(view.width / view.height);
       let cell = clamp((15 * Math.max(box.near, 0.5)) / focal, 0.03, 0.4);
       const cells = ((box.maxX - box.minX) * (box.maxZ - box.minZ)) / (cell * cell);
@@ -1073,8 +1083,8 @@ export function initFooterTopography(): void {
 
     const bloomActive = s.glow > 0.01;
     if (bloomActive) {
-      const bw = Math.max(1, Math.round(view.width / 2));
-      const bh = Math.max(1, Math.round(view.height / 2));
+      const bw = Math.max(1, Math.round(view.width / 3));
+      const bh = Math.max(1, Math.round(view.height / 3));
       allocate(source, bw, bh, true);
       levels.forEach((pair, idx) => {
         const lw = Math.max(1, Math.round(view.width / 2 ** (idx + 2)));
@@ -1171,6 +1181,7 @@ export function initFooterTopography(): void {
     view.ratio = Math.min(window.devicePixelRatio || 1, s.dprCap);
     canvas.width = Math.max(1, Math.round(view.width * view.ratio));
     canvas.height = Math.max(1, Math.round(view.height * view.ratio));
+    view.cellDirty = true;
     render();
     wake();
   };
@@ -1178,6 +1189,30 @@ export function initFooterTopography(): void {
   const frame = (now: number) => {
     raf = 0;
     if (!visible || document.hidden) return;
+
+    // Adaptive quality: step down once if the live frame interval stays slow
+    if (!reduce && quality.frames < 36) {
+      if (quality.lastSample > 0) {
+        const gap = now - quality.lastSample;
+        if (gap > 0 && gap < 80) {
+          quality.acc += gap;
+        }
+        quality.frames += 1;
+        if (quality.frames >= 36) {
+          const avg = quality.acc / 35;
+          quality.acc = 0;
+          if (avg > 26 && quality.level === 0) {
+            quality.level = 1;
+            container.dataset.terrainPerf = 'lite';
+            resize();
+            return;
+          }
+          quality.frames = 36;
+        }
+      }
+      quality.lastSample = now;
+    }
+
     const s = params();
     if (s.minFrameMs > 0 && last > 0 && now - last < s.minFrameMs) {
       raf = requestAnimationFrame(frame);
@@ -1185,6 +1220,7 @@ export function initFooterTopography(): void {
     }
     const dt = last ? clamp((now - last) / 1000, 0, 1 / 20) : 1 / 60;
     last = now;
+    frameIndex += 1;
 
     if (reduce) state.intro = 1;
     else if (state.intro < 1) state.intro = Math.min(1, state.intro + dt / INTRO_SECONDS);
@@ -1212,8 +1248,13 @@ export function initFooterTopography(): void {
     state.pitch += state.pitchVel * dt;
 
     const cam = getCamera(s);
+    const slowGpu = quality.level > 0 || isLowPower();
+    const pickStride = slowGpu ? 3 : 2;
     if (engaged) {
-      state.hit = pick(cam, s, nx, ny);
+      if (!state.hit || (pointerMoved && !slowGpu) || frameIndex % pickStride === 0) {
+        state.hit = pick(cam, s, nx, ny);
+        pointerMoved = false;
+      }
       if (state.hit && state.brushFrom) {
         if (Math.hypot(state.hit.x - state.brushFrom.x, state.hit.z - state.brushFrom.z) > 3) {
           state.brushFrom = null;
@@ -1271,6 +1312,7 @@ export function initFooterTopography(): void {
       if (inside) {
         pointer.x = x;
         pointer.y = y;
+        pointerMoved = true;
       }
       if (inside || was) wake();
     },

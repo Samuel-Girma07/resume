@@ -49,6 +49,7 @@ interface Waypoint {
   core: SVGCircleElement;
   passed: boolean;
   hotTimer: number;
+  op: number;
 }
 
 type StationNodeKind = 'exp-logo' | 'exp-bullet' | 'ach-logo' | 'edu-logo';
@@ -71,6 +72,7 @@ interface StationNode {
   compact: boolean;
   state: 'idle' | 'hot' | 'passed';
   hotTimer: number;
+  beadOp: number;
 }
 
 interface StationBuildResult {
@@ -87,11 +89,51 @@ interface CardRange {
   bottom: number;
 }
 
+interface TrailAsset {
+  el: HTMLElement;
+  y: number;
+  width: number;
+  state: 'idle' | 'passed';
+  touchTimer: number;
+}
+
 const clamp = (v: number, min: number, max: number) => Math.min(max, Math.max(min, v));
 const rand = (min: number, max: number) => min + Math.random() * (max - min);
 
 const LUT_SAMPLES = 380;
 const SVG_NS = 'http://www.w3.org/2000/svg';
+
+const TOUCH_ASSET_SELECTOR = [
+  '#hero [data-magnet]',
+  '#hero [data-open-palette]',
+  '#hero [data-popover-trigger]',
+  '#work [data-exp-toggle]',
+  '#work a[href]',
+  '#work .exp-accordion[data-open="true"] .flex.flex-wrap > span',
+  '#projects [data-dynamic-card]',
+  '#projects article[data-project-extra="true"]',
+  '#projects [data-open-drawer]',
+  '#projects [data-seizure-toggle]',
+  '#projects [data-slide-seg]',
+  '#projects #projects-show-more',
+  '#projects article a[href]',
+  '#achievements [data-ach-id]',
+  '#achievements [data-certificate-open]',
+  '#github-activity [data-count-up]',
+  '#github-activity a[href]',
+  '#github-activity #gh-heatmap-grid',
+  '#github-activity [role="img"][aria-label*="Weekday"] > div',
+  '#skills [data-skill-pill]',
+  '#skills #skill-evidence-clear',
+  '#skills #skill-evidence-links button',
+  '#education .flex.items-start',
+  '#education a[href]',
+  '#contact [data-copy-email]',
+  '#contact #toggle-contact-form',
+  '#contact #cf-submit',
+  '#contact a[href]',
+  '#footer-topography a[href]'
+].join(', ');
 
 function sanitizeMonotonicPoints(pts: Point[]): Point[] {
   if (pts.length <= 2) return pts.slice();
@@ -155,6 +197,8 @@ export function initScrollZigZag(): void {
   const pathMid = document.getElementById('zz-path-mid') as SVGPathElement | null;
   const pathMain = document.getElementById('zz-path-main') as SVGPathElement | null;
   const pathCore = document.getElementById('zz-path-core') as SVGPathElement | null;
+  const touchGlow = document.getElementById('zz-path-touch') as SVGPathElement | null;
+  const touchBead = document.getElementById('zz-touch-bead') as SVGCircleElement | null;
   const waypointGroup = document.getElementById('zz-waypoints') as SVGGElement | null;
   const dotGroup = document.getElementById('zz-dot-group') as SVGGElement | null;
   const rippleGroup = document.getElementById('zz-dock-ripple-group') as SVGGElement | null;
@@ -172,6 +216,8 @@ export function initScrollZigZag(): void {
   const perf = getPerfProfile();
   const reduce = perf.reducedMotion;
   const coarse = perf.isCoarsePointer;
+  const touchDisabled = () =>
+    perf.isConstrained || document.documentElement.dataset.perf === 'low';
   const trailPaths = [pathOuter, pathMid, pathMain, pathCore];
   const ac = new AbortController();
   const { signal } = ac;
@@ -187,6 +233,9 @@ export function initScrollZigZag(): void {
   let waypoints: Waypoint[] = [];
   let stationNodes: StationNode[] = [];
   let cardRanges: CardRange[] = [];
+  let assets: TrailAsset[] = [];
+  let touchGlowAnim: Animation | null = null;
+  let touchBeadAnim: Animation | null = null;
   let routeSeed = 0;
   let cornerRatio = 1;
   let dropFactor = 0.034;
@@ -194,12 +243,15 @@ export function initScrollZigZag(): void {
   let routeArmed = false;
   let justReturnedToTop = false;
   let routeRefreshTimer = 0;
+  let revealSettleTimer = 0;
   let lastRenderedProgress = 0;
   let expAnimRaf = 0;
   let expAnimUntil = 0;
   let expSettleTimer = 0;
   let expAnimating = false;
   const kissTimers = new Map<HTMLElement, number>();
+  let lastDetached = false;
+  let lastDotVisible = false;
 
   const isStationId = (id: string): id is 'work' | 'achievements' | 'education' =>
     id === 'work' || id === 'achievements' || id === 'education';
@@ -370,6 +422,127 @@ export function initScrollZigZag(): void {
     waypointGroup?.replaceChildren();
   };
 
+  /* ------------------------- subtle asset touch response ------------------ */
+  const clearAssetTouches = () => {
+    assets.forEach((a) => {
+      if (a.touchTimer) window.clearTimeout(a.touchTimer);
+      a.touchTimer = 0;
+      a.state = 'idle';
+    });
+    assets = [];
+    document.querySelectorAll<HTMLElement>('[data-zz-touch]').forEach((el) => {
+      el.removeAttribute('data-zz-touch');
+    });
+    touchGlowAnim?.cancel();
+    touchBeadAnim?.cancel();
+    touchGlowAnim = null;
+    touchBeadAnim = null;
+    touchGlow?.style.setProperty('opacity', '0');
+    touchBead?.style.setProperty('opacity', '0');
+  };
+
+  const collectTrailAssets = (shellRect: DOMRect): TrailAsset[] => {
+    const out: TrailAsset[] = [];
+    const seen = new Set<HTMLElement>();
+    const projectsExpanded =
+      document.getElementById('projects-show-more')?.getAttribute('aria-expanded') === 'true';
+    const nodes = document.querySelectorAll<HTMLElement>(TOUCH_ASSET_SELECTOR);
+    for (let i = 0; i < nodes.length; i++) {
+      const el = nodes[i];
+      if (seen.has(el)) continue;
+      seen.add(el);
+      if (!projectsExpanded && el.closest('[data-project-extra="true"]')) continue;
+      const r = el.getBoundingClientRect();
+      if (r.width <= 0 || r.height <= 0) continue;
+      const y = r.top + r.height * 0.5 - shellRect.top;
+      if (y <= startY + 20 || y >= endY - 12) continue;
+      out.push({
+        el,
+        y,
+        width: r.width,
+        state: 'idle',
+        touchTimer: 0
+      });
+    }
+    out.sort((a, b) => a.y - b.y);
+    return out;
+  };
+
+  const echoAsset = (a: TrailAsset) => {
+    if (a.touchTimer) window.clearTimeout(a.touchTimer);
+    a.el.setAttribute('data-zz-touch', 'true');
+    a.touchTimer = window.setTimeout(() => {
+      a.el.removeAttribute('data-zz-touch');
+      a.touchTimer = 0;
+    }, 680);
+  };
+
+  const pulseTrailTouch = (a: TrailAsset) => {
+    if (!touchGlow || !touchBead || totalLength <= 0 || touchDisabled()) return;
+    const sample = sampleAtY(a.y);
+    const pulseLen = clamp(a.width * 0.34, 28, 92);
+    const start = clamp(sample.len - pulseLen * 0.5, 0, Math.max(0, totalLength - pulseLen));
+
+    touchGlow.setAttribute('d', trailPaths[0].getAttribute('d') || '');
+    touchGlow.style.strokeDasharray = `${pulseLen.toFixed(1)} ${(totalLength + pulseLen).toFixed(1)}`;
+    touchGlow.style.strokeDashoffset = `${(-start).toFixed(1)}`;
+
+    if (typeof touchGlow.animate === 'function') {
+      touchGlowAnim?.cancel();
+      touchGlowAnim = touchGlow.animate(
+        [
+          { opacity: 0 },
+          { opacity: 0.9, offset: 0.22 },
+          { opacity: 0 }
+        ],
+        { duration: 700, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' }
+      );
+      const glowAnim = touchGlowAnim;
+      glowAnim.onfinish = () => {
+        if (touchGlowAnim === glowAnim) touchGlowAnim = null;
+      };
+    }
+
+    touchBead.setAttribute('cx', sample.x.toFixed(1));
+    touchBead.setAttribute('cy', sample.y.toFixed(1));
+    if (typeof touchBead.animate === 'function') {
+      touchBeadAnim?.cancel();
+      const maxScale = clamp(1.3 + a.width / 520, 1.4, 2.6);
+      touchBeadAnim = touchBead.animate(
+        [
+          { opacity: 0, transform: 'scale(0.4)' },
+          { opacity: 0.82, transform: 'scale(0.9)', offset: 0.2 },
+          { opacity: 0, transform: `scale(${maxScale.toFixed(2)})` }
+        ],
+        { duration: 620, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' }
+      );
+      const beadAnim = touchBeadAnim;
+      beadAnim.onfinish = () => {
+        if (touchBeadAnim === beadAnim) touchBeadAnim = null;
+      };
+    }
+  };
+
+  const updateAssetTouches = (dotY: number) => {
+    if (!assets.length) return;
+    let primary: TrailAsset | null = null;
+    for (let i = 0; i < assets.length; i++) {
+      const a = assets[i];
+      if (dotY < a.y - 30) {
+        if (a.state !== 'idle') a.state = 'idle';
+        continue;
+      }
+      if (a.state === 'idle' && dotY >= a.y) {
+        a.state = 'passed';
+        if (dotY - a.y <= 140) {
+          echoAsset(a);
+          if (!primary || a.width > primary.width) primary = a;
+        }
+      }
+    }
+    if (primary) pulseTrailTouch(primary);
+  };
+
   const rebuildWaypoints = (
     anchors: Array<{ el: HTMLElement; y: number }>,
     nodes: StationNodeSpec[]
@@ -393,7 +566,7 @@ export function initScrollZigZag(): void {
       core.setAttribute('opacity', '0');
 
       waypointGroup.append(halo, core);
-      waypoints.push({ y, el, halo, core, passed: false, hotTimer: 0 });
+      waypoints.push({ y, el, halo, core, passed: false, hotTimer: 0, op: -1 });
     });
 
     nodes.forEach((spec) => {
@@ -430,7 +603,8 @@ export function initScrollZigZag(): void {
         bead,
         compact: spec.compact,
         state: 'idle',
-        hotTimer: 0
+        hotTimer: 0,
+        beadOp: -1
       });
     });
   };
@@ -450,8 +624,12 @@ export function initScrollZigZag(): void {
         }
         if (n.bead) {
           const lead = 1 - clamp(ahead / 80, 0, 1);
-          n.bead.classList.remove('is-hot');
-          n.bead.setAttribute('opacity', (0.24 + lead * 0.34).toFixed(2));
+          const op = Math.round(24 + lead * 34);
+          if (n.beadOp !== op) {
+            n.beadOp = op;
+            n.bead.classList.remove('is-hot');
+            n.bead.setAttribute('opacity', (op / 100).toFixed(2));
+          }
         }
         continue;
       }
@@ -465,6 +643,7 @@ export function initScrollZigZag(): void {
           if (n.bead) {
             n.bead.classList.add('is-hot');
             n.bead.setAttribute('opacity', '0.95');
+            n.beadOp = 95;
           }
           if (typeof n.halo.animate === 'function') {
             const maxScale = n.compact ? 1.85 : n.kind === 'exp-bullet' ? 2.4 : 2.8;
@@ -485,6 +664,7 @@ export function initScrollZigZag(): void {
               if (n.bead) {
                 n.bead.classList.remove('is-hot');
                 n.bead.setAttribute('opacity', '0.58');
+                n.beadOp = 58;
               }
             }
             n.hotTimer = 0;
@@ -495,10 +675,15 @@ export function initScrollZigZag(): void {
           if (n.bead) {
             n.bead.classList.remove('is-hot');
             n.bead.setAttribute('opacity', '0.55');
+            n.beadOp = 55;
           }
         }
       } else if (n.state === 'passed' && n.bead) {
-        n.bead.setAttribute('opacity', behind > 360 ? '0.42' : '0.62');
+        const op = behind > 360 ? 42 : 62;
+        if (n.beadOp !== op) {
+          n.beadOp = op;
+          n.bead.setAttribute('opacity', (op / 100).toFixed(2));
+        }
       }
     }
   };
@@ -517,18 +702,27 @@ export function initScrollZigZag(): void {
           }
         }
         const lead = 1 - clamp(ahead / 110, 0, 1);
-        w.core.setAttribute('opacity', lead > 0 ? (lead * 0.38).toFixed(2) : '0');
+        const op = lead > 0 ? Math.round(lead * 38) : 0;
+        if (op !== w.op) {
+          w.op = op;
+          w.core.setAttribute('opacity', op > 0 ? (op / 100).toFixed(2) : '0');
+        }
         continue;
       }
 
       const behind = -ahead;
-      w.core.setAttribute('opacity', behind > 420 ? '0.42' : '0.9');
+      const passedOp = behind > 420 ? 42 : 90;
+      if (w.op !== passedOp) {
+        w.op = passedOp;
+        w.core.setAttribute('opacity', passedOp === 42 ? '0.42' : '0.9');
+      }
       if (w.passed) continue;
 
       w.passed = true;
       // Large keyboard/nav jumps skip the ping so off-screen headings do not
       // all light up at once; normal scrolling passes within this window.
       if (behind > 180) {
+        w.op = 42;
         w.core.setAttribute('opacity', '0.42');
         continue;
       }
@@ -599,7 +793,8 @@ export function initScrollZigZag(): void {
     if (totalLength <= 0) return;
 
     const detached = window.scrollY > 3;
-    if (startAnchor) {
+    if (startAnchor && detached !== lastDetached) {
+      lastDetached = detached;
       startAnchor.dataset.detached = String(detached);
     }
 
@@ -618,13 +813,17 @@ export function initScrollZigZag(): void {
     }
 
     dotGroup.setAttribute('transform', `translate(${sample.x.toFixed(1)}, ${sample.y.toFixed(1)})`);
-    dotGroup.setAttribute('opacity', detached ? '1' : '0');
-    svg.dataset.dotVisible = String(detached);
+    if (detached !== lastDotVisible) {
+      lastDotVisible = detached;
+      dotGroup.setAttribute('opacity', detached ? '1' : '0');
+      svg.dataset.dotVisible = String(detached);
+    }
 
-    // Element interactions: waypoint beads/pulses + station nodes + card glow while passing through
+    // Element interactions: waypoint beads/pulses + station nodes + subtle asset touches + card glow
     if (!reduce) {
       updateWaypoints(sample.y);
       updateStationNodes(sample.y, suppressStationBurst);
+      updateAssetTouches(sample.y);
       syncCardKiss(sample.y);
     }
 
@@ -891,6 +1090,7 @@ export function initScrollZigZag(): void {
   const recomputeGeometry = (suppressStationBurst = false) => {
     clearKissStates();
     clearWaypoints();
+    clearAssetTouches();
 
     const shellRect = shell.getBoundingClientRect();
     const width = Math.max(1, Math.round(shellRect.width));
@@ -1092,6 +1292,7 @@ export function initScrollZigZag(): void {
     const d = buildRoundedZigZagPath(pts, cornerRadius);
 
     trailPaths.forEach((p) => p.setAttribute('d', d));
+    touchGlow?.setAttribute('d', d);
     totalLength = pathMain.getTotalLength();
 
     // Populate Float32Array LUT once per recompute
@@ -1116,12 +1317,16 @@ export function initScrollZigZag(): void {
       })
       .filter((c) => c.bottom > startY && c.top < endY);
 
+    assets = reduce ? [] : collectTrailAssets(shellRect);
+
     rebuildWaypoints(waypointAnchors, collectedNodes);
 
     if (reduce) {
       if (startAnchor) startAnchor.dataset.detached = 'false';
       dotGroup.setAttribute('opacity', '0');
       svg.dataset.dotVisible = 'false';
+      lastDetached = false;
+      lastDotVisible = false;
       trailPaths.forEach((p) => {
         p.style.strokeDashoffset = `${totalLength.toFixed(1)}`;
       });
@@ -1240,6 +1445,19 @@ export function initScrollZigZag(): void {
   window.addEventListener('scroll', onScroll, { passive: true, signal });
   window.addEventListener('load', () => scheduleRecompute(false), { once: true, signal });
   window.addEventListener('portfolio:exp-toggle', onExpToggle, { signal });
+  // Re-measure after scroll-reveal transforms settle so the trail stays aligned with anchors.
+  window.addEventListener(
+    'portfolio:fx-reveal',
+    () => {
+      if (reduce) return;
+      if (revealSettleTimer) window.clearTimeout(revealSettleTimer);
+      revealSettleTimer = window.setTimeout(() => {
+        revealSettleTimer = 0;
+        scheduleRecompute(true);
+      }, 720);
+    },
+    { signal }
+  );
   document.getElementById('work')?.addEventListener(
     'transitionend',
     (e) => {
@@ -1268,8 +1486,10 @@ export function initScrollZigZag(): void {
       if (expAnimRaf) cancelAnimationFrame(expAnimRaf);
       if (expSettleTimer) window.clearTimeout(expSettleTimer);
       if (routeRefreshTimer) window.clearTimeout(routeRefreshTimer);
+      if (revealSettleTimer) window.clearTimeout(revealSettleTimer);
       clearKissStates();
       clearWaypoints();
+      clearAssetTouches();
       scrollRaf = 0;
       rippleRaf = 0;
       resizeRaf = 0;
@@ -1277,6 +1497,7 @@ export function initScrollZigZag(): void {
       expSettleTimer = 0;
       expAnimating = false;
       routeRefreshTimer = 0;
+      revealSettleTimer = 0;
       ro.disconnect();
       ac.abort();
     },

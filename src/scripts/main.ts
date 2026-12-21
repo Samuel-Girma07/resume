@@ -4,6 +4,7 @@ import { initSocialPopover } from './popover';
 import { initSkillsTracer } from './skills';
 import { initCredentialDialog } from './credential';
 import { initScrollZigZag } from './zigzag';
+import { initScrollAnimations } from './scroll-animations';
 import {
   initMagnetButtons,
   initDynamicCards,
@@ -153,6 +154,7 @@ function initAccordions() {
         iconEl.classList.remove('rotate-180');
         iconEl.classList.add('animate-nudge');
       }
+      window.dispatchEvent(new CustomEvent('portfolio:projects-toggle', { detail: { expanded } }));
     });
   }
 
@@ -169,6 +171,7 @@ function initAccordions() {
       if (next) {
         window.setTimeout(() => document.getElementById('cf-name')?.focus(), 220);
       }
+      window.dispatchEvent(new CustomEvent('portfolio:contact-toggle', { detail: { open: next } }));
     });
   }
 }
@@ -1087,5 +1090,6 @@ document.addEventListener('DOMContentLoaded', () => {
   initHalftoneFields();
   lazyInitFooterTopography();
   lazyInitSeizureArmband();
+  initScrollAnimations();
   initScrollZigZag();
 });

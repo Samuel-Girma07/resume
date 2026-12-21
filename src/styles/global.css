@@ -660,6 +660,14 @@ html[data-perf="low"] .seizure-toggle[data-exploded="true"] {
     animation-timeline: scroll(root);
   }
 }
+@supports not (animation-timeline: scroll()) {
+  .scroll-progress-rail-fill {
+    transform: scaleY(var(--scroll-progress, 0));
+  }
+  .scroll-progress-top-fill {
+    transform: scaleX(var(--scroll-progress, 0));
+  }
+}
 
 /* Interactive Skill-to-Evidence Tracer states */
 #skill-grid[data-has-selection="true"] .skill-pill[aria-pressed="false"] {
@@ -753,6 +761,84 @@ html[data-perf="low"] .seizure-toggle[data-exploded="true"] {
   transform-box: fill-box;
   transform-origin: center;
   pointer-events: none;
+}
+
+/* Asset touch response: a short warm slice of the line + a tiny fading bead */
+.zz-stroke-touch {
+  stroke: rgba(255, 243, 220, 0.9);
+  stroke-width: 2.1;
+  opacity: 0;
+  pointer-events: none;
+}
+.zz-touch-bead {
+  fill: rgba(255, 246, 228, 0.9);
+  opacity: 0;
+  transform-box: fill-box;
+  transform-origin: center;
+  pointer-events: none;
+}
+
+/* Soft echo on UI controls as the trail passes their row (no rings, no portrait) */
+#hero [data-magnet],
+#hero [data-open-palette],
+#hero [data-popover-trigger],
+#work [data-exp-toggle],
+#work .exp-accordion[data-open="true"] .flex.flex-wrap > span,
+#work a[href],
+#projects #projects-show-more,
+#projects [data-open-drawer],
+#projects [data-seizure-toggle],
+#achievements [data-certificate-open],
+#education .flex.items-start,
+#education a[href],
+#contact [data-copy-email],
+#contact #toggle-contact-form,
+#contact #cf-submit {
+  transition: border-color 320ms ease, box-shadow 420ms ease, background-color 320ms ease, color 320ms ease, text-shadow 320ms ease;
+}
+#skills [data-skill-pill],
+#skills #skill-evidence-clear {
+  transition: opacity 200ms ease, transform 200ms ease, border-color 320ms ease, background-color 320ms ease, box-shadow 420ms ease, color 320ms ease;
+}
+#hero [data-magnet][data-zz-touch="true"],
+#hero [data-open-palette][data-zz-touch="true"],
+#hero [data-popover-trigger][data-zz-touch="true"],
+#work .exp-accordion[data-open="true"] .flex.flex-wrap > span[data-zz-touch="true"],
+#projects #projects-show-more[data-zz-touch="true"],
+#projects [data-open-drawer][data-zz-touch="true"],
+#projects [data-seizure-toggle][data-zz-touch="true"],
+#achievements [data-certificate-open][data-zz-touch="true"],
+#skills [data-skill-pill][data-zz-touch="true"],
+#skills #skill-evidence-clear[data-zz-touch="true"],
+#contact [data-copy-email][data-zz-touch="true"],
+#contact #toggle-contact-form[data-zz-touch="true"],
+#contact #cf-submit[data-zz-touch="true"] {
+  border-color: rgba(245, 185, 66, 0.34);
+  box-shadow: 0 0 0 1px rgba(245, 185, 66, 0.06), 0 0 10px rgba(245, 185, 66, 0.06);
+}
+#skills [data-skill-pill][data-zz-touch="true"] {
+  background-color: rgba(245, 185, 66, 0.035);
+}
+#work [data-exp-toggle][data-zz-touch="true"] {
+  background-color: rgba(255, 255, 255, 0.022);
+}
+#work a[href][data-zz-touch="true"] {
+  text-shadow: 0 0 10px rgba(245, 185, 66, 0.18);
+}
+#education .flex.items-start {
+  border-radius: 10px;
+}
+#education .flex.items-start[data-zz-touch="true"] {
+  background-color: rgba(255, 255, 255, 0.018);
+}
+#projects [data-project-extra="true"][data-zz-touch="true"]:not(:hover) {
+  border-color: rgba(245, 185, 66, 0.22);
+}
+#gh-heatmap-grid {
+  transition: box-shadow 420ms ease;
+}
+#gh-heatmap-grid[data-zz-touch="true"] {
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.07);
 }
 
 /* Subtle element reactions while the trail passes */
@@ -1033,9 +1119,428 @@ a.btn-send[data-state="sending"] .send-spinner {
   display: none;
 }
 
+/* ==========================================================================
+   SCROLL-TRIGGERED REVEALS & SCROLL-SCRUBBED DEPTH MOTION (60fps GPU-only)
+   - #hero stays immediate on load; below-fold sections animate on scroll entry
+   - Zero vertical translation on zigzag station nodes (exp/ach/edu logos & bullets)
+   - Uses animation-fill-mode: backwards for interactive hover/selection targets
+   ========================================================================== */
+@keyframes fxFrameIn {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 14px, 0) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes fxTicketIn {
+  from {
+    opacity: 0;
+    transform: translate3d(0, -10px, 0) scale(0.9) rotate(4deg);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes fxGhCellIn {
+  from {
+    opacity: 0;
+    transform: scale(0.35);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes fxBarGrowY {
+  from {
+    transform: scaleY(0);
+    opacity: 0.15;
+  }
+  to {
+    transform: scaleY(1);
+    opacity: 1;
+  }
+}
+
+@keyframes fxPillIn {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 10px, 0) scale(0.94);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes fxExtraPop {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 12px, 0) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* Cancel eager load-time .blur-fade below the fold when scroll-fx is armed */
+html.has-scroll-fx #main-content > section:not(#hero) .blur-fade {
+  animation: none;
+}
+
+/* Section Headings (#main-content > section:not(#hero) h2) */
+html.has-scroll-fx #main-content > section:not(#hero, #contact) h2:not([data-fx-revealed="true"]) {
+  opacity: 0;
+  transform: translate3d(0, 9px, 0);
+  filter: blur(4px);
+}
+#main-content > section:not(#hero, #contact) h2[data-fx-revealed="true"] {
+  opacity: 1;
+  transform: none;
+  filter: none;
+  transition:
+    opacity 540ms cubic-bezier(0.22, 1, 0.36, 1) var(--fx-delay, 0ms),
+    transform 580ms cubic-bezier(0.22, 1, 0.36, 1) var(--fx-delay, 0ms),
+    filter 540ms cubic-bezier(0.22, 1, 0.36, 1) var(--fx-delay, 0ms),
+    text-shadow 480ms ease;
+}
+
+/* Subtle section reading-progress underline on headings (GPU scaleX, zero layout) */
+html.has-scroll-fx:not([data-perf="low"]) #main-content > section:not(#hero, #contact) > h2 {
+  position: relative;
+}
+html.has-scroll-fx:not([data-perf="low"]) #main-content > section:not(#hero, #contact) > h2::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -4px;
+  height: 1px;
+  pointer-events: none;
+  background: linear-gradient(90deg, rgba(245, 158, 11, 0.45), rgba(255, 255, 255, 0.14) 50%, transparent);
+  transform-origin: left center;
+  transform: scaleX(var(--sec-p, 0));
+  opacity: calc(var(--sec-focus, 0) * 0.85);
+  transition: opacity 260ms ease;
+}
+
+/* Experience rows ([data-exp-id]) — keep row/logo/bullet Y-positions exact for zig-zag */
+html.has-scroll-fx #work [data-exp-id]:not([data-fx-revealed="true"]) {
+  opacity: 0;
+  filter: blur(4px);
+}
+html.has-scroll-fx #work [data-exp-id]:not([data-fx-revealed="true"]) [data-zz-node="exp-logo"] {
+  transform: scale(0.84);
+}
+html.has-scroll-fx #work [data-exp-id]:not([data-fx-revealed="true"]) .flex-1,
+html.has-scroll-fx #work [data-exp-id]:not([data-fx-revealed="true"]) .exp-accordion li > span:last-child,
+html.has-scroll-fx #work [data-exp-id]:not([data-fx-revealed="true"]) .exp-accordion p,
+html.has-scroll-fx #work [data-exp-id]:not([data-fx-revealed="true"]) .exp-accordion .flex-wrap {
+  transform: translate3d(0, 10px, 0);
+}
+#work [data-exp-id][data-fx-revealed="true"] {
+  opacity: 1;
+  filter: none;
+  transition:
+    opacity 540ms cubic-bezier(0.22, 1, 0.36, 1) var(--fx-delay, 0ms),
+    filter 540ms cubic-bezier(0.22, 1, 0.36, 1) var(--fx-delay, 0ms);
+}
+#work [data-exp-id][data-fx-revealed="true"] [data-zz-node="exp-logo"] {
+  transform: none;
+  transition:
+    transform 560ms cubic-bezier(0.22, 1, 0.36, 1) var(--fx-delay, 0ms),
+    border-color 300ms ease,
+    box-shadow 300ms ease;
+}
+#work [data-exp-id][data-fx-revealed="true"] .flex-1 {
+  transform: none;
+  transition: transform 580ms cubic-bezier(0.22, 1, 0.36, 1) calc(var(--fx-delay, 0ms) + 40ms);
+}
+#work [data-exp-id][data-fx-revealed="true"] .exp-accordion li > span:last-child,
+#work [data-exp-id][data-fx-revealed="true"] .exp-accordion p,
+#work [data-exp-id][data-fx-revealed="true"] .exp-accordion .flex-wrap {
+  transform: none;
+  transition: transform 540ms cubic-bezier(0.22, 1, 0.36, 1) calc(var(--fx-delay, 0ms) + 80ms);
+}
+
+/* Primary Project cards + subtle media frame reveal */
+html.has-scroll-fx #projects [data-dynamic-card]:not([data-project-extra="true"]):not([data-fx-revealed="true"]) {
+  opacity: 0;
+  transform: translate3d(0, 16px, 0) scale(0.985);
+  filter: blur(4px);
+}
+html.has-scroll-fx #projects [data-dynamic-card]:not([data-project-extra="true"]):not([data-fx-revealed="true"]) .project-frame > div,
+html.has-scroll-fx #projects [data-dynamic-card]:not([data-project-extra="true"]):not([data-fx-revealed="true"]) .seizure-stage {
+  opacity: 0;
+  transform: translate3d(0, 14px, 0) scale(0.97);
+}
+#projects [data-dynamic-card]:not([data-project-extra="true"])[data-fx-revealed="true"] {
+  opacity: 1;
+  transform: none;
+  filter: none;
+  transition:
+    opacity 560ms cubic-bezier(0.22, 1, 0.36, 1) var(--fx-delay, 0ms),
+    transform 620ms cubic-bezier(0.22, 1, 0.36, 1) var(--fx-delay, 0ms),
+    filter 560ms cubic-bezier(0.22, 1, 0.36, 1) var(--fx-delay, 0ms),
+    border-color 220ms ease,
+    box-shadow 520ms ease;
+}
+#projects [data-dynamic-card]:not([data-project-extra="true"])[data-fx-revealed="true"] .project-frame > div,
+#projects [data-dynamic-card]:not([data-project-extra="true"])[data-fx-revealed="true"] .seizure-stage {
+  animation: fxFrameIn 640ms cubic-bezier(0.22, 1, 0.36, 1) calc(var(--fx-delay, 0ms) + 90ms) backwards;
+}
+
+/* Extra projects pop-in only after Show More expands */
+[data-fx-extra-pop="true"] {
+  animation: fxExtraPop 500ms cubic-bezier(0.22, 1, 0.36, 1) var(--fx-delay, 0ms) backwards;
+}
+
+/* Achievements items + ticket stubs + framed previews */
+html.has-scroll-fx #achievements [data-ach-id]:not([data-fx-revealed="true"]) {
+  opacity: 0;
+  filter: blur(4px);
+}
+html.has-scroll-fx #achievements [data-ach-id]:not([data-fx-revealed="true"]) [data-zz-node="ach-logo"] {
+  transform: scale(0.82);
+}
+html.has-scroll-fx #achievements [data-ach-id]:not([data-fx-revealed="true"]) h3,
+html.has-scroll-fx #achievements [data-ach-id]:not([data-fx-revealed="true"]) .flex-1 > div:first-child > p,
+html.has-scroll-fx #achievements [data-ach-id]:not([data-fx-revealed="true"]) .flex-1 > p,
+html.has-scroll-fx #achievements [data-ach-id]:not([data-fx-revealed="true"]) .flex-1 > div:not(:first-child):not(.sm\:hidden) {
+  transform: translate3d(0, 10px, 0);
+}
+html.has-scroll-fx #achievements [data-ach-id]:not([data-fx-revealed="true"]) .sm\:hidden > *,
+html.has-scroll-fx #achievements [data-ach-id]:not([data-fx-revealed="true"]) .sm\:block > *,
+html.has-scroll-fx #achievements [data-ach-id]:not([data-fx-revealed="true"]) .ticket-stub {
+  opacity: 0;
+}
+#achievements [data-ach-id][data-fx-revealed="true"] {
+  opacity: 1;
+  filter: none;
+  transition:
+    opacity 540ms cubic-bezier(0.22, 1, 0.36, 1) var(--fx-delay, 0ms),
+    filter 540ms cubic-bezier(0.22, 1, 0.36, 1) var(--fx-delay, 0ms);
+}
+#achievements [data-ach-id][data-fx-revealed="true"] [data-zz-node="ach-logo"] {
+  transform: none;
+  transition:
+    transform 560ms cubic-bezier(0.22, 1, 0.36, 1) var(--fx-delay, 0ms),
+    border-color 300ms ease,
+    box-shadow 300ms ease;
+}
+#achievements [data-ach-id][data-fx-revealed="true"] h3,
+#achievements [data-ach-id][data-fx-revealed="true"] .flex-1 > div:first-child > p,
+#achievements [data-ach-id][data-fx-revealed="true"] .flex-1 > p,
+#achievements [data-ach-id][data-fx-revealed="true"] .flex-1 > div:not(:first-child):not(.sm\:hidden) {
+  transform: none;
+  transition: transform 580ms cubic-bezier(0.22, 1, 0.36, 1) calc(var(--fx-delay, 0ms) + 45ms);
+}
+#achievements [data-ach-id][data-fx-revealed="true"] .sm\:hidden > *,
+#achievements [data-ach-id][data-fx-revealed="true"] .sm\:block > * {
+  animation: fxFrameIn 620ms cubic-bezier(0.22, 1, 0.36, 1) calc(var(--fx-delay, 0ms) + 90ms) backwards;
+}
+#achievements [data-ach-id][data-fx-revealed="true"] .ticket-stub {
+  animation: fxTicketIn 620ms cubic-bezier(0.22, 1, 0.36, 1) calc(var(--fx-delay, 0ms) + 120ms) backwards;
+}
+
+/* GitHub Activity card + heatmap cell wave + weekday rhythm scaleY bars */
+html.has-scroll-fx #github-activity > div:not([data-fx-revealed="true"]) {
+  opacity: 0;
+  transform: translate3d(0, 14px, 0) scale(0.99);
+  filter: blur(4px);
+}
+#github-activity > div[data-fx-revealed="true"] {
+  opacity: 1;
+  transform: none;
+  filter: none;
+  transition:
+    opacity 560ms cubic-bezier(0.22, 1, 0.36, 1),
+    transform 600ms cubic-bezier(0.22, 1, 0.36, 1),
+    filter 560ms cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 280ms ease,
+    box-shadow 480ms ease;
+}
+#github-activity [aria-label*="Weekday"] > div > span > span,
+#github-activity [data-gh-weekday-bar],
+#github-activity [data-gh-rhythm-bar] {
+  transform-origin: bottom center;
+}
+html.has-scroll-fx #github-activity:not([data-fx-gh-revealed="true"]) #gh-heatmap-grid .gh-cell:not(.gh-cell-empty) {
+  opacity: 0;
+  transform: scale(0.35);
+}
+html.has-scroll-fx #github-activity:not([data-fx-gh-revealed="true"]) [aria-label*="Weekday"] > div > span > span,
+html.has-scroll-fx #github-activity:not([data-fx-gh-revealed="true"]) [data-gh-weekday-bar],
+html.has-scroll-fx #github-activity:not([data-fx-gh-revealed="true"]) [data-gh-rhythm-bar] {
+  transform: scaleY(0);
+  opacity: 0.15;
+}
+#github-activity[data-fx-gh-revealed="true"] #gh-heatmap-grid .gh-cell:not(.gh-cell-empty) {
+  animation: fxGhCellIn 420ms cubic-bezier(0.22, 1, 0.36, 1) var(--gh-wave-delay, 0ms) backwards;
+}
+#github-activity[data-fx-gh-revealed="true"] [aria-label*="Weekday"] > div > span > span,
+#github-activity[data-fx-gh-revealed="true"] [data-gh-weekday-bar],
+#github-activity[data-fx-gh-revealed="true"] [data-gh-rhythm-bar] {
+  animation: fxBarGrowY 560ms cubic-bezier(0.22, 1, 0.36, 1) calc(150ms + var(--bar-idx, 0) * 45ms) backwards;
+}
+
+/* Skills (.skill-pill staggered cascade wave on entry; selection dimming stays unblocked) */
+html.has-scroll-fx #skills #skill-grid:not([data-fx-revealed="true"]) .skill-pill {
+  opacity: 0;
+  transform: translate3d(0, 10px, 0) scale(0.94);
+}
+#skills #skill-grid[data-fx-revealed="true"] .skill-pill {
+  animation: fxPillIn 440ms cubic-bezier(0.22, 1, 0.36, 1) var(--fx-delay, 0ms) backwards;
+}
+#skills #skill-grid[data-has-selection="true"] .skill-pill {
+  animation: none;
+}
+
+/* Education rows + languages line — keep edu-logo center exact for zig-zag */
+html.has-scroll-fx #education > div > div:not([data-fx-revealed="true"]) {
+  opacity: 0;
+  filter: blur(4px);
+}
+html.has-scroll-fx #education > div > div:not([data-fx-revealed="true"]) [data-zz-node="edu-logo"] {
+  transform: scale(0.84);
+}
+html.has-scroll-fx #education > div > div:not([data-fx-revealed="true"]) .flex-1 {
+  transform: translate3d(0, 10px, 0);
+}
+#education > div > div[data-fx-revealed="true"] {
+  opacity: 1;
+  filter: none;
+  transition:
+    opacity 540ms cubic-bezier(0.22, 1, 0.36, 1) var(--fx-delay, 0ms),
+    filter 540ms cubic-bezier(0.22, 1, 0.36, 1) var(--fx-delay, 0ms),
+    background-color 320ms ease;
+}
+#education > div > div[data-fx-revealed="true"] [data-zz-node="edu-logo"] {
+  transform: none;
+  transition:
+    transform 560ms cubic-bezier(0.22, 1, 0.36, 1) var(--fx-delay, 0ms),
+    border-color 300ms ease,
+    box-shadow 300ms ease;
+}
+#education > div > div[data-fx-revealed="true"] .flex-1 {
+  transform: none;
+  transition: transform 580ms cubic-bezier(0.22, 1, 0.36, 1) calc(var(--fx-delay, 0ms) + 45ms);
+}
+html.has-scroll-fx #education > div > p:not([data-fx-revealed="true"]) {
+  opacity: 0;
+  transform: translate3d(0, 8px, 0);
+}
+#education > div > p[data-fx-revealed="true"] {
+  opacity: 1;
+  transform: none;
+  transition:
+    opacity 500ms cubic-bezier(0.22, 1, 0.36, 1) var(--fx-delay, 0ms),
+    transform 500ms cubic-bezier(0.22, 1, 0.36, 1) var(--fx-delay, 0ms);
+}
+
+/* Contact card & internal actions */
+html.has-scroll-fx #contact > div:not([data-fx-revealed="true"]) {
+  opacity: 0;
+  transform: translate3d(0, 16px, 0) scale(0.985);
+  filter: blur(4px);
+}
+html.has-scroll-fx #contact > div:not([data-fx-revealed="true"]) > .relative.z-10 > *:not(#contact-form-panel) {
+  opacity: 0;
+  transform: translate3d(0, 10px, 0);
+}
+#contact > div[data-fx-revealed="true"] {
+  opacity: 1;
+  transform: none;
+  filter: none;
+  transition:
+    opacity 580ms cubic-bezier(0.22, 1, 0.36, 1),
+    transform 620ms cubic-bezier(0.22, 1, 0.36, 1),
+    filter 580ms cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 320ms ease,
+    box-shadow 520ms ease;
+}
+#contact > div[data-fx-revealed="true"] > .relative.z-10 > *:not(#contact-form-panel) {
+  opacity: 1;
+  transform: none;
+  transition:
+    opacity 520ms cubic-bezier(0.22, 1, 0.36, 1),
+    transform 560ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+#contact > div[data-fx-revealed="true"] > .relative.z-10 > h2 {
+  transition-delay: 50ms, 50ms, 0ms;
+  transition-property: opacity, transform, text-shadow;
+  transition-duration: 520ms, 560ms, 480ms;
+}
+#contact > div[data-fx-revealed="true"] > .relative.z-10 > *:nth-child(2) {
+  transition-delay: 110ms;
+}
+#contact > div[data-fx-revealed="true"] > .relative.z-10 > *:nth-child(3) {
+  transition-delay: 170ms;
+}
+#contact > div[data-fx-revealed="true"] > .relative.z-10 > *:nth-child(4) {
+  transition-delay: 220ms;
+}
+
+/* Continuous scroll-scrubbed depth/parallax (full perf + motion enabled only) */
+html.has-scroll-fx:not([data-perf="low"]) #hero-flicker-band > canvas[data-flickering-grid] {
+  transform: translate3d(0, calc(var(--hero-away, 0) * 24px), 0) scale(calc(1 + var(--hero-away, 0) * 0.03));
+  opacity: calc(1 - var(--hero-away, 0) * 0.42);
+}
+html.has-scroll-fx:not([data-perf="low"]) #hero-portrait > div:first-child {
+  transform: translate3d(0, calc(var(--hero-away, 0) * -14px), 0) scale(calc(1 - var(--hero-away, 0) * 0.045));
+  opacity: calc(1 - var(--hero-away, 0) * 0.34);
+}
+html.has-scroll-fx:not([data-perf="low"]) #hero .order-2 {
+  transform: translate3d(0, calc(var(--hero-away, 0) * -8px), 0);
+  opacity: calc(1 - var(--hero-away, 0) * 0.24);
+}
+html.has-scroll-fx:not([data-perf="low"]) #projects [data-dynamic-card][data-fx-revealed="true"] canvas[data-halftone] {
+  transform: translate3d(0, calc(var(--card-parallax, 0) * 10px), 0) scale(1.06);
+}
+html.has-scroll-fx:not([data-perf="low"]) #projects [data-dynamic-card][data-fx-revealed="true"] .project-frame > div {
+  transform-origin: bottom center;
+  translate: 0 calc((1 + var(--card-parallax, 0)) * 3px);
+  scale: calc(0.988 + var(--card-depth, 0.5) * 0.016);
+}
+html.has-scroll-fx:not([data-perf="low"]) #achievements [data-ach-id][data-fx-revealed="true"] .ticket-stub {
+  transform: rotate(calc(var(--ach-tilt, 0) * 1deg));
+}
+html.has-scroll-fx:not([data-perf="low"]) #contact canvas[data-flickering-grid] {
+  transform: translate3d(0, calc((var(--sec-p, 0.5) - 0.5) * 16px), 0) scale(1.05);
+}
+
 /* Adaptive low-end device / save-data graceful degradation */
 html[data-perf="low"] .blur-fade {
   animation-name: blurFadeInLight;
+}
+html[data-perf="low"] #main-content > section:not(#hero, #contact) h2:not([data-fx-revealed="true"]),
+html[data-perf="low"] #work [data-exp-id]:not([data-fx-revealed="true"]),
+html[data-perf="low"] #projects [data-dynamic-card]:not([data-project-extra="true"]):not([data-fx-revealed="true"]),
+html[data-perf="low"] #achievements [data-ach-id]:not([data-fx-revealed="true"]),
+html[data-perf="low"] #education > div > div:not([data-fx-revealed="true"]),
+html[data-perf="low"] #github-activity > div:not([data-fx-revealed="true"]),
+html[data-perf="low"] #contact > div:not([data-fx-revealed="true"]) {
+  filter: none;
+}
+html[data-perf="low"] #gh-heatmap-grid .gh-cell:not(.gh-cell-empty),
+html[data-perf="low"] #github-activity [aria-label*="Weekday"] > div > span > span,
+html[data-perf="low"] #github-activity [data-gh-weekday-bar],
+html[data-perf="low"] #github-activity [data-gh-rhythm-bar],
+html[data-perf="low"] #skills #skill-grid .skill-pill {
+  animation: none !important;
+  opacity: 1 !important;
+  transform: none !important;
+}
+html[data-perf="low"] #main-content > section:not(#hero, #contact) > h2::after {
+  display: none;
 }
 @keyframes blurFadeInLight {
   from {
@@ -1050,6 +1555,10 @@ html[data-perf="low"] .blur-fade {
 html[data-perf="low"] .zz-dot-halo-outer {
   animation: none;
   opacity: 0.24;
+}
+html[data-perf="low"] .zz-stroke-touch,
+html[data-perf="low"] .zz-touch-bead {
+  display: none;
 }
 html[data-perf="low"] .beam-bloom {
   display: none;
@@ -1076,20 +1585,77 @@ html[data-perf="low"] .dynamic-card::after {
   html {
     scroll-behavior: auto;
   }
+  #achievements [data-ach-id],
+  #github-activity > div,
+  #education > div > div,
+  #contact > div {
+    filter: none !important;
+  }
   .blur-fade,
   .animate-nudge,
   .pop-slide-right,
   .pop-slide-left,
   .evidence-flash,
-  .certificate-dialog[open] {
-    animation: none;
-    opacity: 1;
-    transform: none;
-    filter: none;
+  .certificate-dialog[open],
+  #main-content > section:not(#hero) h2,
+  #work [data-exp-id],
+  #work [data-exp-id] *,
+  #projects [data-dynamic-card],
+  #projects [data-dynamic-card] .project-frame > div,
+  #projects [data-dynamic-card] .seizure-stage,
+  [data-fx-extra-pop="true"],
+  #achievements [data-ach-id],
+  #achievements [data-ach-id] [data-zz-node="ach-logo"],
+  #achievements [data-ach-id] .flex-1 *,
+  #achievements [data-ach-id] .sm\:hidden > *,
+  #achievements [data-ach-id] .sm\:block > *,
+  #achievements [data-ach-id] .ticket-stub,
+  #github-activity > div,
+  #gh-heatmap-grid .gh-cell:not(.gh-cell-empty),
+  #github-activity [aria-label*="Weekday"] > div > span > span,
+  #github-activity [data-gh-weekday-bar],
+  #github-activity [data-gh-rhythm-bar],
+  #skills #skill-grid .skill-pill,
+  #education > div > div,
+  #education > div > div *,
+  #education > div > p,
+  #contact > div,
+  #contact > div > .relative.z-10 > *,
+  #hero-flicker-band > canvas[data-flickering-grid],
+  #hero-portrait > div:first-child,
+  #hero .order-2 {
+    animation: none !important;
+    opacity: 1 !important;
+    transform: none !important;
+    translate: none !important;
+    scale: none !important;
+  }
+  .blur-fade,
+  .animate-nudge,
+  .pop-slide-right,
+  .pop-slide-left,
+  .evidence-flash,
+  .certificate-dialog[open],
+  #main-content > section:not(#hero) h2,
+  #projects [data-dynamic-card] {
+    filter: none !important;
+  }
+  #main-content > section:not(#hero, #contact) > h2::after {
+    display: none !important;
+  }
+  #skills #skill-grid[data-has-selection="true"] .skill-pill[aria-pressed="false"] {
+    opacity: 0.44 !important;
+  }
+  #skills #skill-grid[data-has-selection="true"] .skill-pill[aria-pressed="false"]:hover {
+    opacity: 0.95 !important;
   }
   .zz-dot-halo-outer {
     animation: none;
     opacity: 0.24;
+  }
+  .zz-stroke-touch,
+  .zz-touch-bead {
+    display: none;
   }
   .scroll-progress-rail,
   .scroll-progress-top,

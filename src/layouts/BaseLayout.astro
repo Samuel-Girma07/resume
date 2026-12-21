@@ -78,6 +78,23 @@ const jsonLd = {
     <meta name="twitter:image" content={ogImageUrl} />
 
     <script type="application/ld+json" set:html={JSON.stringify(jsonLd)} />
+    <script is:inline>
+      (function () {
+        try {
+          var rm = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+          var c = navigator.connection || navigator.mozConnection || navigator.webkitConnection;
+          var low = (c && (c.saveData || c.effectiveType === '2g' || c.effectiveType === 'slow-2g'))
+            || (typeof navigator.deviceMemory === 'number' && navigator.deviceMemory <= 2);
+          if (!rm && !low) {
+            var r = document.documentElement;
+            r.classList.add('has-scroll-fx');
+            window.setTimeout(function () {
+              if (!r.dataset.scrollFxReady) r.classList.remove('has-scroll-fx');
+            }, 2500);
+          }
+        } catch (e) {}
+      })();
+    </script>
   </head>
   <body class="bg-background text-foreground antialiased selection:bg-amber-500/25">
     <a

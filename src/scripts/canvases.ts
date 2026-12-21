@@ -8,11 +8,10 @@
 
 import { getPerfProfile } from './perf';
 
-// Precomputed 256-entry white opacity LUT eliminates per-square rgba() string allocations
-const WHITE_ALPHA_LUT: string[] = Array.from(
-  { length: 256 },
-  (_, i) => `rgba(255,255,255,${(i / 255).toFixed(3)})`
-);
+// 32-bit white pixel word for zero-allocation ImageData squares
+const LITTLE_ENDIAN = new Uint8Array(new Uint32Array([1]).buffer)[0] === 1;
+const alphaWord = (alpha: number) =>
+  ((LITTLE_ENDIAN ? (alpha << 24) | 0xffffff : ((0xffffff << 8) | alpha) >>> 0) >>> 0);
 const TWO_PI = Math.PI * 2;
 
 export function initFlickeringGrids(): void {
@@ -21,7 +20,7 @@ export function initFlickeringGrids(): void {
 
   const perf = getPerfProfile();
   const staticOnly = perf.isConstrained;
-  const minFrameMs = perf.isLowPower ? 50 : 33; // ~20fps low-end / ~30fps normal ambient
+  const minFrameMs = perf.isLowPower ? 70 : 50; // ~15fps low-end / ~20fps ambient
 
   canvases.forEach((canvas) => {
     const ctx = canvas.getContext('2d');
@@ -41,9 +40,9 @@ export function initFlickeringGrids(): void {
     let rows = 0;
     let lastW = 0;
     let lastH = 0;
-    let lastDpr = 0;
-    let dpr = Math.min(window.devicePixelRatio || 1, perf.dprCap);
     let squares = new Float32Array(0);
+    let pixels = new Uint32Array(0);
+    let image: ImageData | null = null;
     let inView = false;
     let rafId = 0;
     let lastTime = 0;
@@ -74,13 +73,12 @@ export function initFlickeringGrids(): void {
       const rect = parent.getBoundingClientRect();
       const w = Math.max(1, Math.floor(rect.width));
       const h = Math.max(1, Math.floor(rect.height));
-      dpr = Math.min(window.devicePixelRatio || 1, perf.dprCap);
-      if (w === lastW && h === lastH && dpr === lastDpr) return;
+      if (w === lastW && h === lastH) return;
       lastW = w;
       lastH = h;
-      lastDpr = dpr;
-      canvas.width = Math.floor(w * dpr);
-      canvas.height = Math.floor(h * dpr);
+      // 1 buffer pixel per CSS pixel: putImageData is far cheaper than thousands of fillRect calls
+      canvas.width = w;
+      canvas.height = h;
       canvas.style.width = `${w}px`;
       canvas.style.height = `${h}px`;
 
@@ -90,15 +88,20 @@ export function initFlickeringGrids(): void {
       for (let i = 0; i < squares.length; i++) {
         squares[i] = Math.random() * maxOpacity;
       }
+      pixels = new Uint32Array(w * h);
+      image = new ImageData(new Uint8ClampedArray(pixels.buffer), w, h);
       draw();
     };
 
     const draw = () => {
-      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      if (!image) return;
+      const w = lastW;
+      const h = lastH;
+      pixels.fill(0);
 
       const rSq = hoverRadius * hoverRadius;
       const usePointer = pointerActive && !staticOnly && !perf.isCoarsePointer;
-      const baseSzPx = Math.max(1, Math.round(squareSize * dpr));
+      const baseSz = Math.max(1, Math.round(squareSize));
       for (let c = 0; c < cols; c++) {
         const cx = c * pitch;
         const colOffset = c * rows;
@@ -106,32 +109,34 @@ export function initFlickeringGrids(): void {
         const dxSq = dx * dx;
         const checkPtrCol = usePointer && dxSq < rSq;
         for (let r = 0; r < rows; r++) {
-          const cy = r * pitch;
           let op = squares[colOffset + r];
-          let szPx = baseSzPx;
-          let xPx = Math.round(cx * dpr);
-          let yPx = Math.round(cy * dpr);
-
+          let sz = baseSz;
+          let grow = 0;
+          const cy = r * pitch;
           if (checkPtrCol) {
             const dy = cy - smoothY;
             const distSq = dxSq + dy * dy;
             if (distSq < rSq) {
               const factor = 1 - Math.sqrt(distSq) / hoverRadius;
               op = Math.min(0.6, op + 0.16 * factor);
-              const sz = squareSize * (1 + 0.3 * factor);
-              const offset = (sz - squareSize) * 0.5;
-              szPx = Math.max(1, Math.round(sz * dpr));
-              xPx = Math.round((cx - offset) * dpr);
-              yPx = Math.round((cy - offset) * dpr);
+              const grown = squareSize * (1 + 0.3 * factor);
+              sz = Math.max(1, Math.round(grown));
+              grow = (grown - squareSize) * 0.5;
             }
           }
-
           if (op <= 0.005) continue;
-          const lutIdx = op >= 1 ? 255 : (op * 255 + 0.5) | 0;
-          ctx.fillStyle = WHITE_ALPHA_LUT[lutIdx];
-          ctx.fillRect(xPx, yPx, szPx, szPx);
+          const word = alphaWord(Math.min(255, (op * 255 + 0.5) | 0));
+          const x0 = Math.max(0, Math.round(cx - grow));
+          const y0 = Math.max(0, Math.round(cy - grow));
+          const x1 = Math.min(w, x0 + sz);
+          const y1 = Math.min(h, y0 + sz);
+          for (let y = y0; y < y1; y++) {
+            const base = y * w;
+            for (let x = x0; x < x1; x++) pixels[base + x] = word;
+          }
         }
       }
+      ctx.putImageData(image, 0, 0);
     };
 
     const tick = (now: number) => {
@@ -314,7 +319,7 @@ export function initHalftoneFields(): void {
 
   const perf = getPerfProfile();
   const staticOnly = perf.isConstrained;
-  const ambientMinFrameMs = perf.isLowPower ? 50 : 33; // ~20fps low-end / ~30fps normal
+  const ambientMinFrameMs = perf.isLowPower ? 70 : 50; // ~15fps low-end / ~20fps ambient
 
   canvases.forEach((canvas) => {
     const ctx = canvas.getContext('2d');
@@ -324,6 +329,27 @@ export function initHalftoneFields(): void {
     const { signal } = ac;
 
     const mode = canvas.dataset.halftone || 'project';
+    const palette = PALETTES[mode] || PALETTES.project;
+    const TONE_BUCKETS = 6;
+    const HI_BUCKETS = 3;
+    const BUCKET_COUNT = TONE_BUCKETS * HI_BUCKETS;
+    const bucketColors: string[] = [];
+    for (let t = 0; t < TONE_BUCKETS; t++) {
+      const tone = t / (TONE_BUCKETS - 1);
+      const cr = palette.deep[0] + (palette.warm[0] - palette.deep[0]) * tone;
+      const cg = palette.deep[1] + (palette.warm[1] - palette.deep[1]) * tone;
+      const cb = palette.deep[2] + (palette.warm[2] - palette.deep[2]) * tone;
+      for (let hi = 0; hi < HI_BUCKETS; hi++) {
+        const mix = hi * 0.4 * 0.8;
+        const rr = cr + (palette.hi[0] - cr) * mix;
+        const rg = cg + (palette.hi[1] - cg) * mix;
+        const rb = cb + (palette.hi[2] - cb) * mix;
+        bucketColors.push(`rgb(${rr | 0},${rg | 0},${rb | 0})`);
+      }
+    }
+    const bucketX: number[][] = Array.from({ length: BUCKET_COUNT }, () => []);
+    const bucketY: number[][] = Array.from({ length: BUCKET_COUNT }, () => []);
+    const bucketR: number[][] = Array.from({ length: BUCKET_COUNT }, () => []);
     const alwaysActive = canvas.dataset.alwaysActive === 'true';
     const quietZone = canvas.dataset.quiet === 'true';
     const toastHost = alwaysActive ? canvas.closest<HTMLElement>('.launch-toast') : null;
@@ -338,10 +364,10 @@ export function initHalftoneFields(): void {
       }
     }
 
-    const pitch = perf.isLowPower ? 8 : 6;
+    const pitch = perf.isLowPower ? 9 : 7;
     let w = 1;
     let h = 1;
-    let dpr = Math.min(window.devicePixelRatio || 1, perf.dprCap);
+    const dpr = 1;
     let inView = false;
     let isActive = alwaysActive;
     let reveal = alwaysActive ? 1 : 0;
@@ -363,9 +389,8 @@ export function initHalftoneFields(): void {
       const rect = parent.getBoundingClientRect();
       w = Math.max(1, Math.floor(rect.width));
       h = Math.max(1, Math.floor(rect.height));
-      dpr = Math.min(window.devicePixelRatio || 1, perf.dprCap);
-      canvas.width = Math.floor(w * dpr);
-      canvas.height = Math.floor(h * dpr);
+      canvas.width = w;
+      canvas.height = h;
       canvas.style.width = `${w}px`;
       canvas.style.height = `${h}px`;
       if (alwaysActive) {
@@ -376,14 +401,13 @@ export function initHalftoneFields(): void {
     };
 
     const render = () => {
-      const palette = PALETTES[mode] || PALETTES.project;
       ctx.fillStyle = palette.bg;
       ctx.fillRect(0, 0, canvas.width, canvas.height);
 
       if (reveal <= 0.005) return;
 
       const easedR = 1 - Math.pow(1 - reveal, 3);
-      const maxDist = Math.hypot(w, h) * 1.05;
+      const maxDist = Math.sqrt(w * w + h * h) * 1.05;
       const waveRadius = easedR * maxDist;
 
       const cols = Math.ceil(w / pitch);
@@ -394,16 +418,23 @@ export function initHalftoneFields(): void {
       const usePtr = ptrInside && !staticOnly && !perf.isCoarsePointer;
       const invLensDenom = 1 / (78 * 78);
 
+      for (let b = 0; b < BUCKET_COUNT; b++) {
+        bucketX[b].length = 0;
+        bucketY[b].length = 0;
+        bucketR[b].length = 0;
+      }
+
       for (let c = 0; c < cols; c++) {
         const x = c * pitch + pitch * 0.5;
-        const xDpr = x * dpr;
         const qx = x * invScale * 2.2 + tShiftX;
         const dxOrigin = x - originX;
         const dxPtr = x - smoothX;
+        const dxPtrSq = dxPtr * dxPtr;
+        const nxQuiet = (x / w - 0.5) * 2;
         for (let r = 0; r < rows; r++) {
           const y = r * pitch + pitch * 0.5;
-
-          const distFromOrigin = Math.hypot(dxOrigin, y - originY);
+          const dyOrigin = y - originY;
+          const distFromOrigin = Math.sqrt(dxOrigin * dxOrigin + dyOrigin * dyOrigin);
           const mask = alwaysActive
             ? 1
             : smoothstep(waveRadius + 22, waveRadius - 22, distFromOrigin);
@@ -412,9 +443,10 @@ export function initHalftoneFields(): void {
           // Center quiet zone for readable text on Show More pill
           let qMask = 1;
           if (quietZone) {
-            const nx = (x / w - 0.5) * 2;
             const ny = (y / h - 0.5) * 2;
-            const ell = Math.hypot(nx / 0.82, ny / 0.9);
+            const qxq = nxQuiet / 0.82;
+            const qyq = ny / 0.9;
+            const ell = Math.sqrt(qxq * qxq + qyq * qyq);
             const jitter = hash2(c, r) * 0.45;
             qMask = smoothstep(0.35, 1.32, ell + jitter);
             if (qMask <= 0.05) continue;
@@ -427,7 +459,7 @@ export function initHalftoneFields(): void {
           let hiMix = 0;
           if (usePtr) {
             const dyPtr = y - smoothY;
-            const dcSq = dxPtr * dxPtr + dyPtr * dyPtr;
+            const dcSq = dxPtrSq + dyPtr * dyPtr;
             if (dcSq < 36000) {
               const dc = Math.sqrt(dcSq);
               const lens = Math.exp(-dcSq * invLensDenom);
@@ -438,27 +470,36 @@ export function initHalftoneFields(): void {
           }
 
           // Wave front swell
+          const frontDist = (distFromOrigin - waveRadius) / 26;
           const front = !alwaysActive
-            ? Math.exp(-Math.pow((distFromOrigin - waveRadius) / 26, 2)) * (1 - easedR)
+            ? Math.exp(-frontDist * frontDist) * (1 - easedR)
             : 0;
           const radius = (v * 2.15 + front * 0.9) * mask * qMask;
           if (radius < 0.35) continue;
 
           const toneMix = smoothstep(0.3, 0.75, fbm(qx * 0.8 + 4.1, qy * 0.8 - 2.7));
-          let cr = palette.deep[0] + (palette.warm[0] - palette.deep[0]) * toneMix;
-          let cg = palette.deep[1] + (palette.warm[1] - palette.deep[1]) * toneMix;
-          let cb = palette.deep[2] + (palette.warm[2] - palette.deep[2]) * toneMix;
-          if (hiMix > 0.01) {
-            cr += (palette.hi[0] - cr) * hiMix * 0.8;
-            cg += (palette.hi[1] - cg) * hiMix * 0.8;
-            cb += (palette.hi[2] - cb) * hiMix * 0.8;
-          }
-
-          ctx.fillStyle = `rgb(${cr | 0},${cg | 0},${cb | 0})`;
-          ctx.beginPath();
-          ctx.arc(xDpr, y * dpr, radius * dpr, 0, TWO_PI);
-          ctx.fill();
+          const toneIdx = Math.min(TONE_BUCKETS - 1, (toneMix * (TONE_BUCKETS - 1) + 0.5) | 0);
+          const hiIdx = hiMix > 0.55 ? 2 : hiMix > 0.16 ? 1 : 0;
+          const b = toneIdx * HI_BUCKETS + hiIdx;
+          bucketX[b].push(x * dpr);
+          bucketY[b].push(y * dpr);
+          bucketR[b].push(radius * dpr);
         }
+      }
+
+      // One fill call per color bucket instead of one per dot
+      for (let b = 0; b < BUCKET_COUNT; b++) {
+        const xs = bucketX[b];
+        if (!xs.length) continue;
+        const ys = bucketY[b];
+        const rs = bucketR[b];
+        ctx.fillStyle = bucketColors[b];
+        ctx.beginPath();
+        for (let k = 0; k < xs.length; k++) {
+          ctx.moveTo(xs[k] + rs[k], ys[k]);
+          ctx.arc(xs[k], ys[k], rs[k], 0, TWO_PI);
+        }
+        ctx.fill();
       }
     };
 

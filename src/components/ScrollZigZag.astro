@@ -29,10 +29,15 @@
     <path id="zz-path-mid" class="zz-stroke-mid" />
     <path id="zz-path-main" class="zz-stroke-main" />
     <path id="zz-path-core" class="zz-stroke-core" />
+    <!-- Brief warm shimmer slice where the trail touches a UI asset -->
+    <path id="zz-path-touch" class="zz-stroke-touch" />
   </g>
 
   <!-- Element waypoint beads/pulses (populated per generated route) -->
   <g id="zz-waypoints" aria-hidden="true"></g>
+
+  <!-- Soft touch bead left on the line as it passes UI assets -->
+  <circle id="zz-touch-bead" class="zz-touch-bead" cx="0" cy="0" r="2.4" opacity="0" />
 
   <!-- Compact arrival ripple ring fired when the dot lands on the Topography footer horizon -->
   <g id="zz-dock-ripple-group" opacity="0">
