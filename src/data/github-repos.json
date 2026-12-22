@@ -4,37 +4,49 @@
       "name": "inclusive-access",
       "owner": "newal-dev",
       "description": "2-line embeddable Web Components accessibility plugin for 6 Ethiopian languages with voice & WCAG 2.2 AA",
-      "tech": ["JavaScript", "Web Components", "Node.js", "Docker", "Playwright"],
+      "tech": [
+        "JavaScript",
+        "Web Components",
+        "Node.js",
+        "Docker",
+        "Playwright"
+      ],
       "url": "https://github.com/newal-dev/inclusive-access"
     },
     {
       "name": "cv-builder-platform",
       "owner": "Samuel-Girma07",
       "description": "SSR CV & Cover Letter Builder with Node.js, Express, PostgreSQL, and NVIDIA NIM AI",
-      "tech": ["JavaScript", "PostgreSQL"],
+      "tech": [
+        "JavaScript"
+      ],
       "url": "https://github.com/Samuel-Girma07/cv-builder-platform"
-    },
-    {
-      "name": "pdf-parser-service",
-      "owner": "Samuel-Girma07",
-      "description": "Python PDF document & resume parsing service",
-      "tech": ["Python"],
-      "url": "https://github.com/Samuel-Girma07/pdf-parser-service"
     },
     {
       "name": "act-gpa-calculator",
       "owner": "Samuel-Girma07",
-      "description": "Kotlin GPA calculator built for American College of Technology students",
-      "tech": ["Kotlin"],
+      "description": "",
+      "tech": [
+        "Kotlin"
+      ],
       "url": "https://github.com/Samuel-Girma07/act-gpa-calculator"
     },
     {
       "name": "Techshop-Ethiopia",
       "owner": "Samuel-Girma07",
-      "description": "Electronics shopping website with custom PHP & MySQL admin panel",
-      "tech": ["PHP", "MySQL"],
+      "description": "Electronics shopping website ",
+      "tech": [],
       "url": "https://github.com/Samuel-Girma07/Techshop-Ethiopia"
+    },
+    {
+      "name": "pdf-parser-service",
+      "owner": "Samuel-Girma07",
+      "description": "",
+      "tech": [
+        "Python"
+      ],
+      "url": "https://github.com/Samuel-Girma07/pdf-parser-service"
     }
   ],
-  "syncedAt": "2026-12-19T00:00:00Z"
+  "syncedAt": "2026-12-22T04:59:07.662Z"
 }
