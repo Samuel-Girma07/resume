@@ -1,8 +1,8 @@
 /**
  * Scroll-Triggered Reveals & Continuous Scroll-Scrubbed Depth Motion
  * - Keeps #hero immediate on load; defers below-the-fold sections until scroll entry
- * - Single rAF-coalesced passive scroll listener (read-then-write batched, zero idle CPU)
- * - Safe against deep-linked #hash navigation, fast scroll jumps, & resize/accordion shifts
+ * - Caches layout boxes via offsetParent (zero getBoundingClientRect / scrollHeight layout thrash during scroll!)
+ * - Single rAF-coalesced passive scroll listener, dirty-checked style writes, zero idle CPU
  * - Respects prefers-reduced-motion: reduce and getPerfProfile() (html[data-perf="low"])
  */
 
@@ -14,18 +14,36 @@ interface RevealTarget {
   onReveal?: () => void;
 }
 
+interface BoxMetric {
+  top: number;
+  height: number;
+}
+
 const clamp = (v: number, min: number, max: number) => Math.min(max, Math.max(min, v));
 
 const STAGGER_STEP_MS: Record<string, number> = {
   heading: 0,
-  exp: 90,
-  project: 85,
-  ach: 95,
-  edu: 90,
+  exp: 85,
+  project: 80,
+  ach: 90,
+  edu: 85,
   gh: 0,
   skills: 0,
   contact: 0
 };
+
+/** Transform-immune document Y & height via offsetParent accumulation. */
+function measureDocBox(el: HTMLElement): BoxMetric {
+  let top = 0;
+  let cur: HTMLElement | null = el;
+  let guard = 0;
+  while (cur && guard < 24) {
+    top += cur.offsetTop;
+    cur = cur.offsetParent as HTMLElement | null;
+    guard++;
+  }
+  return { top, height: el.offsetHeight };
+}
 
 export function initScrollAnimations(): void {
   const root = document.documentElement;
@@ -49,40 +67,21 @@ export function initScrollAnimations(): void {
   const contactSection = document.getElementById('contact');
   const contactCard = contactSection?.querySelector<HTMLElement>(':scope > div') ?? null;
 
-  const indexGitHubActivity = (): void => {
-    const grid = document.getElementById('gh-heatmap-grid');
-    if (grid) {
-      const children = grid.children;
-      for (let i = 0; i < children.length; i++) {
-        const cell = children[i] as HTMLElement;
-        if (cell.classList.contains('gh-cell-empty')) continue;
-        const col = Math.floor(i / 7);
-        const row = i % 7;
-        const delay = Math.min(460, col * 7 + row * 12);
-        cell.style.setProperty('--gh-wave-delay', `${delay}ms`);
-      }
-    }
+  if (ghSection) {
+    const bars = ghSection.querySelectorAll<HTMLElement>(
+      '[data-gh-weekday-bar], [aria-label*="Weekday"] > div > span > span, [data-gh-rhythm-bar]'
+    );
+    bars.forEach((bar, i) => {
+      bar.style.setProperty('--bar-idx', String(i));
+    });
+  }
 
-    if (ghSection) {
-      const bars = ghSection.querySelectorAll<HTMLElement>(
-        '[data-gh-weekday-bar], [aria-label*="Weekday"] > div > span > span, [data-gh-rhythm-bar]'
-      );
-      bars.forEach((bar, i) => {
-        bar.style.setProperty('--bar-idx', String(i));
-      });
-    }
-  };
-
-  const indexSkillPills = (): void => {
-    if (!skillGrid) return;
+  if (skillGrid) {
     const pills = skillGrid.querySelectorAll<HTMLElement>('.skill-pill');
     pills.forEach((pill, i) => {
-      pill.style.setProperty('--fx-delay', `${Math.min(580, i * 22)}ms`);
+      pill.style.setProperty('--fx-delay', `${Math.min(480, i * 18)}ms`);
     });
-  };
-
-  indexGitHubActivity();
-  indexSkillPills();
+  }
 
   const revealAllImmediately = (): void => {
     const all: Array<HTMLElement | null> = [
@@ -142,21 +141,19 @@ export function initScrollAnimations(): void {
 
   let io: IntersectionObserver | null = null;
 
-  const commitRevealBatch = (entries: Array<{ el: HTMLElement; rect: DOMRect }>, immediateNoStagger = false) => {
+  const commitRevealBatch = (entries: Array<{ el: HTMLElement; bottom: number }>, immediateNoStagger = false) => {
     if (!entries.length) return;
     const groupCounts: Record<string, number> = {};
-    let revealedAny = false;
 
     for (let i = 0; i < entries.length; i++) {
-      const { el, rect } = entries[i];
+      const { el, bottom } = entries[i];
       if (!pendingSet.has(el)) continue;
       pendingSet.delete(el);
       io?.unobserve(el);
-      revealedAny = true;
 
       const meta = targetByEl.get(el);
       const group = meta?.group || 'heading';
-      const isAboveViewport = rect.bottom <= 24;
+      const isAboveViewport = bottom <= 24;
 
       if (immediateNoStagger || isAboveViewport || isLowPerf) {
         el.style.setProperty('--fx-delay', '0ms');
@@ -164,76 +161,26 @@ export function initScrollAnimations(): void {
         const idx = groupCounts[group] ?? 0;
         groupCounts[group] = idx + 1;
         const step = STAGGER_STEP_MS[group] ?? 0;
-        if (step > 0 && idx > 0) {
-          el.style.setProperty('--fx-delay', `${Math.min(360, idx * step)}ms`);
-        } else {
-          el.style.setProperty('--fx-delay', '0ms');
-        }
+        el.style.setProperty('--fx-delay', step > 0 && idx > 0 ? `${Math.min(320, idx * step)}ms` : '0ms');
       }
 
       if (group === 'skills' && (immediateNoStagger || isAboveViewport) && skillGrid) {
         skillGrid.querySelectorAll<HTMLElement>('.skill-pill').forEach((pill, pi) => {
-          pill.style.setProperty('--fx-delay', isAboveViewport ? '0ms' : `${Math.min(360, pi * 14)}ms`);
+          pill.style.setProperty('--fx-delay', isAboveViewport ? '0ms' : `${Math.min(320, pi * 14)}ms`);
         });
       }
 
       el.dataset.fxRevealed = 'true';
       meta?.onReveal?.();
     }
-
-    // Let the trail engine re-measure once the reveal transitions settle.
-    if (revealedAny) {
-      window.dispatchEvent(new CustomEvent('portfolio:fx-reveal'));
-    }
   };
 
-  const revealVisibleAndAbove = () => {
-    if (pendingSet.size === 0) return;
-    const vh = window.innerHeight || 900;
-    const docEl = document.documentElement;
-    const atBottom = window.scrollY + vh >= docEl.scrollHeight - 24;
-    const toReveal: Array<{ el: HTMLElement; rect: DOMRect }> = [];
+  // Cached layout boxes (refreshed only on resize / layout changes, NEVER during scroll!)
+  let cachedVh = window.innerHeight || 900;
+  let cachedScrollHeight = document.documentElement.scrollHeight;
+  let cachedMaxScroll = Math.max(1, cachedScrollHeight - cachedVh);
+  const pendingBoxes = new Map<HTMLElement, BoxMetric>();
 
-    pendingSet.forEach((el) => {
-      const rect = el.getBoundingClientRect();
-      if (atBottom || rect.top < vh * 0.96) {
-        toReveal.push({ el, rect });
-      }
-    });
-
-    commitRevealBatch(toReveal);
-  };
-
-  if ('IntersectionObserver' in window) {
-    io = new IntersectionObserver(
-      (entries) => {
-        const vh = window.innerHeight || 900;
-        const toReveal: Array<{ el: HTMLElement; rect: DOMRect }> = [];
-        for (let i = 0; i < entries.length; i++) {
-          const entry = entries[i];
-          const el = entry.target as HTMLElement;
-          if (!pendingSet.has(el)) continue;
-          if (entry.isIntersecting || entry.boundingClientRect.top < vh * 0.96) {
-            toReveal.push({ el, rect: entry.boundingClientRect });
-          }
-        }
-        if (toReveal.length) commitRevealBatch(toReveal);
-      },
-      {
-        rootMargin: '0px 0px -24px 0px',
-        threshold: 0.01
-      }
-    );
-
-    targets.forEach((t) => io!.observe(t.el));
-  } else {
-    revealAllImmediately();
-    return;
-  }
-
-  // Continuous scroll-scrubbed motion state (dirty-checked for zero redundant style writes)
-  // CSS variables are written only to the leaf elements that read them, so scrolling
-  // never invalidates styles for whole sections or the entire page subtree.
   const heroEl = document.getElementById('hero');
   const sections = [...document.querySelectorAll<HTMLElement>('#main-content > section:not(#hero)')];
   const headingEls = sections.map((s) => s.querySelector<HTMLElement>(':scope > h2'));
@@ -254,48 +201,85 @@ export function initScrollAnimations(): void {
     ? []
     : [...document.querySelectorAll<HTMLElement>('.scroll-progress-rail-fill, .scroll-progress-top-fill')];
 
+  let heroBox: BoxMetric | null = null;
+  let cardBoxes: BoxMetric[] = [];
+  let secBoxes: BoxMetric[] = [];
+  let achBoxes: BoxMetric[] = [];
+
+  const refreshMetrics = () => {
+    cachedVh = window.innerHeight || 900;
+    cachedScrollHeight = document.documentElement.scrollHeight;
+    cachedMaxScroll = Math.max(1, cachedScrollHeight - cachedVh);
+    heroBox = heroEl ? measureDocBox(heroEl) : null;
+    cardBoxes = projectCards.map(measureDocBox);
+    secBoxes = sections.map(measureDocBox);
+    achBoxes = achCards.map(measureDocBox);
+    pendingSet.forEach((el) => {
+      pendingBoxes.set(el, measureDocBox(el));
+    });
+  };
+
+  const revealVisibleAndAbove = () => {
+    if (pendingSet.size === 0) return;
+    const scrollY = window.scrollY;
+    const atBottom = scrollY + cachedVh >= cachedScrollHeight - 24;
+    const toReveal: Array<{ el: HTMLElement; bottom: number }> = [];
+
+    pendingSet.forEach((el) => {
+      const box = pendingBoxes.get(el) || measureDocBox(el);
+      const top = box.top - scrollY;
+      const bottom = top + box.height;
+      if (atBottom || top < cachedVh * 0.96) {
+        toReveal.push({ el, bottom });
+      }
+    });
+
+    commitRevealBatch(toReveal);
+  };
+
+  if ('IntersectionObserver' in window) {
+    io = new IntersectionObserver(
+      (entries) => {
+        const toReveal: Array<{ el: HTMLElement; bottom: number }> = [];
+        for (let i = 0; i < entries.length; i++) {
+          const entry = entries[i];
+          const el = entry.target as HTMLElement;
+          if (!pendingSet.has(el)) continue;
+          if (entry.isIntersecting || entry.boundingClientRect.top < cachedVh * 0.96) {
+            toReveal.push({ el, bottom: entry.boundingClientRect.bottom });
+          }
+        }
+        if (toReveal.length) commitRevealBatch(toReveal);
+      },
+      {
+        rootMargin: '0px 0px -24px 0px',
+        threshold: 0.01
+      }
+    );
+
+    targets.forEach((t) => io!.observe(t.el));
+  } else {
+    revealAllImmediately();
+    return;
+  }
+
   let lastScrollProgress = -1;
   let lastHeroAway = -1;
   const lastCardP = new Float32Array(projectCards.length).fill(-99);
   const lastSecP = new Float32Array(sections.length).fill(-99);
   const lastSecFocus = new Float32Array(sections.length).fill(-99);
   const lastAchTilt = new Float32Array(achCards.length).fill(-99);
-  const cardRects: DOMRect[] = new Array(projectCards.length);
-  const secRects: DOMRect[] = new Array(sections.length);
-  const achRects: DOMRect[] = new Array(achCards.length);
 
   let scrollRaf = 0;
+  let metricRaf = 0;
 
+  // ZERO layout reads during scroll — 100% cached arithmetic + dirty-checked leaf writes
   const updateScrollMotion = () => {
     scrollRaf = 0;
     const scrollY = window.scrollY;
-    const vh = window.innerHeight || 900;
-    const docEl = document.documentElement;
-    const scrollHeight = docEl.scrollHeight;
-    const maxScroll = Math.max(1, scrollHeight - vh);
-    const scrollProgress = clamp(scrollY / maxScroll, 0, 1);
+    const vh = cachedVh;
+    const scrollProgress = clamp(scrollY / cachedMaxScroll, 0, 1);
 
-    // PHASE 1: Batched DOM reads (reuses rect arrays, zero per-frame allocation)
-    let heroRect: DOMRect | null = null;
-    if (!isLowPerf) {
-      if (heroEl) heroRect = heroEl.getBoundingClientRect();
-      for (let i = 0; i < projectCards.length; i++) cardRects[i] = projectCards[i].getBoundingClientRect();
-      for (let i = 0; i < sections.length; i++) secRects[i] = sections[i].getBoundingClientRect();
-      for (let i = 0; i < achCards.length; i++) achRects[i] = achCards[i].getBoundingClientRect();
-    }
-
-    const pendingReads: Array<{ el: HTMLElement; rect: DOMRect }> = [];
-    if (pendingSet.size > 0) {
-      const atBottom = scrollY + vh >= scrollHeight - 24;
-      pendingSet.forEach((el) => {
-        const rect = el.getBoundingClientRect();
-        if (atBottom || rect.top < vh * 0.96) {
-          pendingReads.push({ el, rect });
-        }
-      });
-    }
-
-    // PHASE 2: Pure math & batched DOM writes
     if (progressFills.length && Math.abs(scrollProgress - lastScrollProgress) >= 0.001) {
       lastScrollProgress = scrollProgress;
       const pv = scrollProgress.toFixed(4);
@@ -304,14 +288,14 @@ export function initScrollAnimations(): void {
       }
     }
 
-    if (pendingReads.length) {
-      commitRevealBatch(pendingReads);
+    if (pendingSet.size > 0) {
+      revealVisibleAndAbove();
     }
 
     if (isLowPerf) return;
 
-    if (heroRect) {
-      const heroRange = Math.max(240, heroRect.height + 110);
+    if (heroBox) {
+      const heroRange = Math.max(240, heroBox.height + 110);
       const heroAway = clamp(scrollY / heroRange, 0, 1);
       if (Math.abs(heroAway - lastHeroAway) >= 0.002) {
         lastHeroAway = heroAway;
@@ -323,10 +307,12 @@ export function initScrollAnimations(): void {
     }
 
     const vpCenter = vh * 0.5;
-    for (let i = 0; i < projectCards.length; i++) {
-      const r = cardRects[i];
-      const isNear = r.bottom > -80 && r.top < vh + 80;
-      const p = clamp((vpCenter - (r.top + r.height * 0.5)) / (vh * 0.6 + r.height * 0.5), -1, 1);
+    for (let i = 0; i < cardBoxes.length; i++) {
+      const b = cardBoxes[i];
+      const top = b.top - scrollY;
+      const bottom = top + b.height;
+      const isNear = bottom > -80 && top < vh + 80;
+      const p = clamp((vpCenter - (top + b.height * 0.5)) / (vh * 0.6 + b.height * 0.5), -1, 1);
       if (isNear || Math.abs(p - lastCardP[i]) >= 0.02) {
         if (Math.abs(p - lastCardP[i]) >= 0.002) {
           lastCardP[i] = p;
@@ -341,18 +327,20 @@ export function initScrollAnimations(): void {
       }
     }
 
-    for (let i = 0; i < sections.length; i++) {
-      const r = secRects[i];
-      const isNear = r.bottom > -80 && r.top < vh + 80;
-      const span = Math.max(160, r.height + vh * 0.32);
-      const secP = clamp((vh * 0.82 - r.top) / span, 0, 1);
+    for (let i = 0; i < secBoxes.length; i++) {
+      const b = secBoxes[i];
+      const top = b.top - scrollY;
+      const bottom = top + b.height;
+      const isNear = bottom > -80 && top < vh + 80;
+      const span = Math.max(160, b.height + vh * 0.32);
+      const secP = clamp((vh * 0.82 - top) / span, 0, 1);
 
       const bandTop = vh * 0.14;
       const bandBottom = vh * 0.76;
       let focus = 0;
-      if (r.bottom > bandTop && r.top < bandBottom) {
-        const overlap = Math.min(r.bottom, bandBottom) - Math.max(r.top, bandTop);
-        focus = clamp(overlap / Math.min(r.height, bandBottom - bandTop), 0, 1);
+      if (bottom > bandTop && top < bandBottom) {
+        const overlap = Math.min(bottom, bandBottom) - Math.max(top, bandTop);
+        focus = clamp(overlap / Math.min(b.height, bandBottom - bandTop), 0, 1);
       }
 
       const heading = headingEls[i];
@@ -372,10 +360,12 @@ export function initScrollAnimations(): void {
       }
     }
 
-    for (let i = 0; i < achCards.length; i++) {
-      const r = achRects[i];
-      const isNear = r.bottom > -80 && r.top < vh + 80;
-      const tilt = clamp((vpCenter - (r.top + r.height * 0.5)) / (vh * 0.72), -1, 1) * 2.0;
+    for (let i = 0; i < achBoxes.length; i++) {
+      const b = achBoxes[i];
+      const top = b.top - scrollY;
+      const bottom = top + b.height;
+      const isNear = bottom > -80 && top < vh + 80;
+      const tilt = clamp((vpCenter - (top + b.height * 0.5)) / (vh * 0.72), -1, 1) * 2.0;
       if (isNear || Math.abs(tilt - lastAchTilt[i]) >= 0.05) {
         if (Math.abs(tilt - lastAchTilt[i]) >= 0.015) {
           lastAchTilt[i] = tilt;
@@ -390,23 +380,53 @@ export function initScrollAnimations(): void {
     scrollRaf = requestAnimationFrame(updateScrollMotion);
   };
 
+  const scheduleMetricRefresh = () => {
+    if (metricRaf) return;
+    metricRaf = requestAnimationFrame(() => {
+      metricRaf = 0;
+      refreshMetrics();
+      scheduleScrollSync();
+    });
+  };
+
+  const shell = document.getElementById('page-shell');
+  const ro = shell ? new ResizeObserver(scheduleMetricRefresh) : null;
+  if (ro && shell) ro.observe(shell);
+
   window.addEventListener('scroll', scheduleScrollSync, { passive: true, signal });
-  window.addEventListener('resize', scheduleScrollSync, { passive: true, signal });
+  window.addEventListener('resize', scheduleMetricRefresh, { passive: true, signal });
   window.addEventListener('hashchange', scheduleScrollSync, { passive: true, signal });
-  window.addEventListener('load', scheduleScrollSync, { once: true, signal });
-  window.addEventListener('pageshow', scheduleScrollSync, { signal });
+  window.addEventListener('load', scheduleMetricRefresh, { once: true, signal });
+  window.addEventListener('pageshow', scheduleMetricRefresh, { signal });
 
   if (document.fonts && document.fonts.ready) {
     document.fonts.ready
       .then(() => {
-        if (!signal.aborted) scheduleScrollSync();
+        if (!signal.aborted) scheduleMetricRefresh();
       })
       .catch(() => {});
   }
 
-  // Sync on dynamic layout expansions (Experience, Projects Show More, Contact form)
-  window.addEventListener('portfolio:exp-toggle', scheduleScrollSync, { signal });
-  window.addEventListener('portfolio:contact-toggle', scheduleScrollSync, { signal });
+  window.addEventListener(
+    'portfolio:exp-toggle',
+    () => {
+      scheduleMetricRefresh();
+      window.setTimeout(() => {
+        if (!signal.aborted) scheduleMetricRefresh();
+      }, 540);
+    },
+    { signal }
+  );
+  window.addEventListener(
+    'portfolio:contact-toggle',
+    () => {
+      scheduleMetricRefresh();
+      window.setTimeout(() => {
+        if (!signal.aborted) scheduleMetricRefresh();
+      }, 540);
+    },
+    { signal }
+  );
   window.addEventListener(
     'portfolio:projects-toggle',
     (ev) => {
@@ -414,14 +434,14 @@ export function initScrollAnimations(): void {
       if (expanded && !isLowPerf) {
         const extraItems = document.querySelectorAll<HTMLElement>('#projects [data-project-extra="true"]');
         extraItems.forEach((item, idx) => {
-          item.style.setProperty('--fx-delay', `${Math.min(300, idx * 45)}ms`);
+          item.style.setProperty('--fx-delay', `${Math.min(280, idx * 42)}ms`);
           item.dataset.fxExtraPop = 'true';
         });
       }
-      scheduleScrollSync();
+      scheduleMetricRefresh();
       window.setTimeout(() => {
-        if (!signal.aborted) scheduleScrollSync();
-      }, 520);
+        if (!signal.aborted) scheduleMetricRefresh();
+      }, 540);
     },
     { signal }
   );
@@ -430,21 +450,23 @@ export function initScrollAnimations(): void {
     'pagehide',
     (e) => {
       if (e.persisted) return;
-      if (scrollRaf) {
-        cancelAnimationFrame(scrollRaf);
-        scrollRaf = 0;
-      }
+      if (scrollRaf) cancelAnimationFrame(scrollRaf);
+      if (metricRaf) cancelAnimationFrame(metricRaf);
+      scrollRaf = 0;
+      metricRaf = 0;
+      ro?.disconnect();
       io?.disconnect();
       ac.abort();
     },
     { once: true }
   );
 
-  // Initial synchronous reveal for above-the-fold / deep-linked elements + initial scrubbed sync
+  refreshMetrics();
   revealVisibleAndAbove();
   updateScrollMotion();
   requestAnimationFrame(() => {
     if (!signal.aborted) {
+      refreshMetrics();
       revealVisibleAndAbove();
       updateScrollMotion();
     }

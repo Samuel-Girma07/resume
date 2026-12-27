@@ -68,9 +68,9 @@ const act = education[0];
       <!-- Mini 30-day activity sparkline -->
       <div class="mt-2.5 flex items-center justify-between gap-2 rounded-lg border border-border bg-secondary/35 px-2.5 py-2">
         <span class="text-xs text-muted-foreground tabular-nums">
-          <strong class="font-semibold text-foreground">{gh.total.toLocaleString()}</strong> contributions / yr
+          <strong data-gh-popover-total class="font-semibold text-foreground">{gh.total.toLocaleString()}</strong> contributions / yr
         </span>
-        <div class="flex items-end gap-[2px] h-4" aria-hidden="true">
+        <div data-gh-popover-sparkline class="flex items-end gap-[2px] h-4" aria-hidden="true">
           {recentWeeks.map((lvl) => (
             <span
               class="w-[3px] rounded-[1px]"

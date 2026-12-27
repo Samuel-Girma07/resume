@@ -256,6 +256,7 @@ export function mountSeizureArmband(
 
   let visible = true;
   let inViewport = true;
+  let scrollPaused = false;
 
   let activePointer: number | null = null;
   let dragging = false;
@@ -408,7 +409,7 @@ export function mountSeizureArmband(
 
   function schedule(): void {
     if (disposed || raf) return;
-    if (!visible || !inViewport) return;
+    if (!visible || !inViewport || scrollPaused) return;
     raf = requestAnimationFrame(frame);
   }
 
@@ -539,6 +540,17 @@ export function mountSeizureArmband(
     else pause();
   };
   document.addEventListener('visibilitychange', onVisibility, { signal: sig });
+
+  // Pause 3D render ticks during active page scrolling so laptop GPUs dedicate full frame budget to smooth scroll
+  window.addEventListener(
+    'portfolio:scroll-state',
+    (ev) => {
+      scrollPaused = Boolean((ev as CustomEvent<{ scrolling?: boolean }>).detail?.scrolling);
+      if (scrollPaused) pause();
+      else schedule();
+    },
+    { signal: sig }
+  );
 
   const mq = window.matchMedia('(prefers-reduced-motion: reduce)');
   const onMq = (ev: MediaQueryListEvent) => {

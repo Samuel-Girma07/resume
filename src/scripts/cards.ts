@@ -196,19 +196,27 @@ export function initCountUps(): void {
   const reduced = isReducedMotion();
 
   const run = (el: HTMLElement) => {
-    const target = Number(el.dataset.countUp || 0);
-    if (!Number.isFinite(target) || reduced) {
-      el.textContent = target.toLocaleString();
+    const readTarget = () => Number(el.dataset.countUp || 0);
+    const initialTarget = readTarget();
+    if (!Number.isFinite(initialTarget) || reduced) {
+      el.dataset.countUpState = 'done';
+      el.textContent = initialTarget.toLocaleString();
       return;
     }
+    el.dataset.countUpState = 'running';
     const duration = 750;
     const start = performance.now();
     const tick = (now: number) => {
+      const target = readTarget();
       const t = Math.min(1, (now - start) / duration);
       const eased = 1 - Math.pow(1 - t, 3);
       el.textContent = Math.round(target * eased).toLocaleString();
-      if (t < 1) requestAnimationFrame(tick);
-      else el.textContent = target.toLocaleString();
+      if (t < 1) {
+        requestAnimationFrame(tick);
+      } else {
+        el.dataset.countUpState = 'done';
+        el.textContent = target.toLocaleString();
+      }
     };
     requestAnimationFrame(tick);
   };
@@ -241,8 +249,15 @@ export function initHeatmapTooltips(): void {
     if (!cell) return;
     const date = cell.dataset.ghDate || '';
     const lvl = Number(cell.dataset.ghLevel || 0);
-    if (!cell.title) cell.title = `${date} · Level ${lvl}`;
-    tip.textContent = `${date} · ${LABELS[lvl] || LABELS[0]}`;
+    const rawCount = cell.dataset.ghCount;
+    const hasCount = rawCount !== undefined && rawCount !== '' && Number.isFinite(Number(rawCount));
+    const detail = hasCount
+      ? Number(rawCount) === 0
+        ? 'No contributions'
+        : `${Number(rawCount)} ${Number(rawCount) === 1 ? 'contribution' : 'contributions'}`
+      : LABELS[lvl] || LABELS[0];
+    if (!cell.title) cell.title = `${date} · ${detail}`;
+    tip.textContent = `${date} · ${detail}`;
     tip.dataset.visible = 'true';
   };
 

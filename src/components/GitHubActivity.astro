@@ -1,76 +1,21 @@
 ---
 import gh from '../data/github-activity.json';
 import profile from '../data/profile.json';
+import { computeGitHubStats, WEEKDAY_FULL } from '../lib/github-stats';
 
-// Group days into 7-day Sunday-start weeks for GitHub 53x7 heatmap grid
-const weeks: Array<Array<{ date: string; level: number } | null>> = [];
-if (gh.days.length > 0) {
-  const firstDow = new Date(`${gh.days[0].date}T00:00:00Z`).getUTCDay();
-  let currentWeek: Array<{ date: string; level: number } | null> = Array(firstDow).fill(null);
-
-  for (const day of gh.days) {
-    currentWeek.push(day);
-    if (currentWeek.length === 7) {
-      weeks.push(currentWeek);
-      currentWeek = [];
-    }
-  }
-  if (currentWeek.length > 0) {
-    while (currentWeek.length < 7) currentWeek.push(null);
-    weeks.push(currentWeek);
-  }
-}
-
-const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-const monthLabels: Array<{ col: number; label: string }> = [];
-let lastMonth = -1;
-weeks.forEach((week, colIdx) => {
-  const firstReal = week.find((d) => d !== null);
-  if (!firstReal) return;
-  const m = new Date(`${firstReal.date}T00:00:00Z`).getUTCMonth();
-  if (m !== lastMonth) {
-    if (monthLabels.length === 0 || colIdx - monthLabels[monthLabels.length - 1].col >= 3) {
-      monthLabels.push({ col: colIdx, label: MONTHS[m] });
-    }
-    lastMonth = m;
-  }
-});
+const {
+  weeks,
+  monthLabels,
+  activeDays,
+  longestStreak,
+  weekdayScores,
+  maxWeekdayScore,
+  peakWeekdayIdx,
+  peakMonthLabel,
+  peakMonthActiveDays
+} = computeGitHubStats(gh.days);
 
 const levelVar = (lvl: number) => `var(--gh-${Math.max(0, Math.min(4, lvl))})`;
-
-// Real activity streaks & weekday rhythm computed directly from github-activity.json
-const WEEKDAY_FULL = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
-let activeDays = 0;
-let longestStreak = 0;
-let runningStreak = 0;
-const weekdayScores = [0, 0, 0, 0, 0, 0, 0];
-const monthScores: Record<string, { sum: number; active: number }> = {};
-
-for (const day of gh.days) {
-  if (day.level > 0) {
-    activeDays++;
-    runningStreak++;
-    if (runningStreak > longestStreak) longestStreak = runningStreak;
-    const dt = new Date(`${day.date}T00:00:00Z`);
-    weekdayScores[dt.getUTCDay()] += day.level;
-    const ym = day.date.slice(0, 7);
-    if (!monthScores[ym]) monthScores[ym] = { sum: 0, active: 0 };
-    monthScores[ym].sum += day.level;
-    monthScores[ym].active++;
-  } else {
-    runningStreak = 0;
-  }
-}
-
-const maxWeekdayScore = Math.max(1, ...weekdayScores);
-const peakWeekdayIdx = weekdayScores.indexOf(maxWeekdayScore);
-const peakMonthEntry = Object.entries(monthScores).sort(
-  (a, b) => b[1].sum - a[1].sum || b[1].active - a[1].active
-)[0];
-const peakMonthLabel = peakMonthEntry
-  ? `${MONTHS[Number(peakMonthEntry[0].slice(5, 7)) - 1]} ${peakMonthEntry[0].slice(0, 4)}`
-  : '—';
-const peakMonthActiveDays = peakMonthEntry ? peakMonthEntry[1].active : 0;
 ---
 
 <section id="github-activity" class="flex w-full min-w-0 flex-col gap-3">
@@ -78,10 +23,10 @@ const peakMonthActiveDays = peakMonthEntry ? peakMonthEntry[1].active : 0;
     GitHub Activity
   </h2>
 
-  <div class="w-full min-w-0 overflow-hidden rounded-[12px] border border-border bg-card p-4">
+  <div data-zz-surface class="zz-surface w-full min-w-0 overflow-hidden rounded-[12px] border border-border bg-card p-4">
     <div class="mb-3 flex flex-wrap items-center justify-between gap-2 text-xs">
       <p class="font-medium text-foreground tabular-nums">
-        <strong data-count-up={gh.total}>{gh.total.toLocaleString()}</strong>
+        <strong data-gh-total data-count-up={gh.total}>{gh.total.toLocaleString()}</strong>
         <span class="text-muted-foreground"> contributions in the last year</span>
       </p>
       <a
@@ -103,7 +48,7 @@ const peakMonthActiveDays = peakMonthEntry ? peakMonthEntry[1].active : 0;
     <div class="overflow-x-auto overscroll-x-contain scrollbar-none touch-pan-x pb-1">
       <div class="inline-block min-w-full">
         <!-- Month labels -->
-        <div class="relative mb-1.5 h-4 text-[11px] text-muted-foreground" style={`width: ${weeks.length * 11 - 2}px;`}>
+        <div data-gh-months class="relative mb-1.5 h-4 text-[11px] text-muted-foreground" style={`width: ${weeks.length * 11 - 2}px;`}>
           {monthLabels.map((m) => (
             <span class="absolute top-0" style={`left: ${m.col * 11}px;`}>
               {m.label}
@@ -152,22 +97,22 @@ const peakMonthActiveDays = peakMonthEntry ? peakMonthEntry[1].active : 0;
       </div>
     </div>
 
-    <!-- Real Streaks & Weekday Rhythm (derived strictly from github-activity.json) -->
+    <!-- Real Streaks & Weekday Rhythm (synced live from GitHub, static snapshot fallback) -->
     <div class="mt-3 flex flex-col gap-3 border-t border-border/70 pt-3 sm:flex-row sm:items-end sm:justify-between">
       <dl class="grid grid-cols-3 gap-x-5 gap-y-1 text-left">
         <div>
           <dt class="text-[11px] text-muted-foreground">Longest streak</dt>
-          <dd class="font-mono text-[13px] font-semibold text-foreground tabular-nums">{longestStreak} days</dd>
+          <dd data-gh-longest-streak class="font-mono text-[13px] font-semibold text-foreground tabular-nums">{longestStreak} days</dd>
         </div>
         <div>
           <dt class="text-[11px] text-muted-foreground">Active days</dt>
           <dd class="font-mono text-[13px] font-semibold text-foreground tabular-nums">
-            {activeDays}<span class="font-normal text-muted-foreground">/{gh.days.length}</span>
+            <span data-gh-active-days>{activeDays}</span><span data-gh-total-days class="font-normal text-muted-foreground">/{gh.days.length}</span>
           </dd>
         </div>
         <div>
           <dt class="text-[11px] text-muted-foreground">Peak month</dt>
-          <dd class="font-mono text-[13px] font-semibold text-foreground tabular-nums" title={`${peakMonthActiveDays} active days`}>
+          <dd data-gh-peak-month class="font-mono text-[13px] font-semibold text-foreground tabular-nums" title={`${peakMonthActiveDays} active days`}>
             {peakMonthLabel}
           </dd>
         </div>
@@ -176,9 +121,10 @@ const peakMonthActiveDays = peakMonthEntry ? peakMonthEntry[1].active : 0;
       <div class="flex flex-col gap-1 sm:items-end">
         <div class="flex items-center gap-1.5 text-[11px] text-muted-foreground">
           <span>Weekday rhythm</span>
-          <span class="font-mono text-foreground/90">Peak: {WEEKDAY_FULL[peakWeekdayIdx]}</span>
+          <span data-gh-peak-weekday class="font-mono text-foreground/90">Peak: {WEEKDAY_FULL[peakWeekdayIdx]}</span>
         </div>
         <div
+          data-gh-weekday-bars
           class="flex items-end gap-1.5"
           role="img"
           aria-label={`Weekday coding rhythm, peaking on ${WEEKDAY_FULL[peakWeekdayIdx]}`}
@@ -193,6 +139,7 @@ const peakMonthActiveDays = peakMonthEntry ? peakMonthEntry[1].active : 0;
               >
                 <span class="flex h-7 w-3.5 items-end justify-center rounded-[2px] bg-secondary/70 p-[1px]">
                   <span
+                    data-gh-rhythm-bar
                     class="block w-full rounded-[1px]"
                     style={`height: ${pct}%; background-color: ${isPeak ? 'var(--gh-4)' : 'var(--gh-2)'};`}
                   />

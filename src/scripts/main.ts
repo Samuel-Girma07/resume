@@ -5,6 +5,7 @@ import { initSkillsTracer } from './skills';
 import { initCredentialDialog } from './credential';
 import { initScrollZigZag } from './zigzag';
 import { initScrollAnimations } from './scroll-animations';
+import { initLiveGitHubActivity } from './github-live';
 import {
   initMagnetButtons,
   initDynamicCards,
@@ -13,7 +14,85 @@ import {
 } from './cards';
 
 /* ==========================================================================
-   1. RIGHT-RAIL SECTION SPY (dvinci.tech 35% viewport threshold + bottom snap)
+   0. SHARED SCROLL-IDLE SCHEDULER (keeps WebGL/3D mounts off active scroll!)
+   ========================================================================== */
+let scrollIdleTimer = 0;
+let userScrolling = false;
+let lastScrollEventTs = 0;
+let lastObservedScrollY = 0;
+const SCROLL_IDLE_MS = 380;
+const scrollIdleQueue: Array<() => void> = [];
+
+function initScrollActivityCoordinator() {
+  const ac = new AbortController();
+  const checkSettled = () => {
+    const now = performance.now();
+    const curY = window.scrollY;
+    const gap = now - lastScrollEventTs;
+    // Confirm BOTH timer gap AND zero scrollY movement across a frame before declaring idle
+    if (gap < SCROLL_IDLE_MS - 16 || Math.abs(curY - lastObservedScrollY) > 0.5) {
+      lastObservedScrollY = curY;
+      scrollIdleTimer = window.setTimeout(checkSettled, SCROLL_IDLE_MS);
+      return;
+    }
+    requestAnimationFrame(() => {
+      if (Math.abs(window.scrollY - curY) > 0.5 || performance.now() - lastScrollEventTs < SCROLL_IDLE_MS - 16) {
+        lastObservedScrollY = window.scrollY;
+        scrollIdleTimer = window.setTimeout(checkSettled, SCROLL_IDLE_MS);
+        return;
+      }
+      scrollIdleTimer = 0;
+      userScrolling = false;
+      window.dispatchEvent(new CustomEvent('portfolio:scroll-state', { detail: { scrolling: false } }));
+      // Drain at most one heavy queued job per idle slice so queued WebGL mounts don't stack
+      const drainNext = () => {
+        if (userScrolling || !scrollIdleQueue.length) return;
+        const fn = scrollIdleQueue.shift();
+        fn?.();
+        if (scrollIdleQueue.length && !userScrolling) {
+          window.setTimeout(drainNext, 160);
+        }
+      };
+      drainNext();
+    });
+  };
+
+  window.addEventListener(
+    'scroll',
+    () => {
+      lastScrollEventTs = performance.now();
+      lastObservedScrollY = window.scrollY;
+      if (!userScrolling) {
+        userScrolling = true;
+        window.dispatchEvent(new CustomEvent('portfolio:scroll-state', { detail: { scrolling: true } }));
+      }
+      if (scrollIdleTimer) window.clearTimeout(scrollIdleTimer);
+      scrollIdleTimer = window.setTimeout(checkSettled, SCROLL_IDLE_MS);
+    },
+    { passive: true, signal: ac.signal }
+  );
+  window.addEventListener(
+    'pagehide',
+    (e) => {
+      if (e.persisted) return;
+      if (scrollIdleTimer) window.clearTimeout(scrollIdleTimer);
+      scrollIdleQueue.length = 0;
+      ac.abort();
+    },
+    { once: true }
+  );
+}
+
+function runWhenScrollIdle(cb: () => void) {
+  if (!userScrolling) {
+    cb();
+  } else {
+    scrollIdleQueue.push(cb);
+  }
+}
+
+/* ==========================================================================
+   1. RIGHT-RAIL SECTION SPY (cached offsetTop — zero layout reads on scroll)
    ========================================================================== */
 function initSectionIndex() {
   const links = [...document.querySelectorAll<HTMLAnchorElement>('[data-rail-link]')];
@@ -24,42 +103,88 @@ function initSectionIndex() {
     .map((id) => document.getElementById(id))
     .filter((el): el is HTMLElement => Boolean(el));
 
+  let cachedTops: number[] = [];
+  let cachedScrollHeight = 0;
+  let cachedVh = window.innerHeight || 900;
+  let lastActiveId = '';
   let ticking = false;
+
+  const measureOffsetTop = (el: HTMLElement): number => {
+    let top = 0;
+    let cur: HTMLElement | null = el;
+    let guard = 0;
+    while (cur && guard < 24) {
+      top += cur.offsetTop;
+      cur = cur.offsetParent as HTMLElement | null;
+      guard++;
+    }
+    return top;
+  };
+
+  const refreshOffsets = () => {
+    cachedVh = window.innerHeight || 900;
+    cachedScrollHeight = document.documentElement.scrollHeight;
+    cachedTops = sections.map(measureOffsetTop);
+  };
 
   const update = () => {
     ticking = false;
-    const nearBottom =
-      window.scrollY + window.innerHeight >= document.documentElement.scrollHeight - 4;
+    const scrollY = window.scrollY;
+    const nearBottom = scrollY + cachedVh >= cachedScrollHeight - 4;
     let activeId = sectionIds[0];
 
     if (nearBottom) {
       activeId = sectionIds[sectionIds.length - 1];
     } else {
-      const threshold = window.innerHeight * 0.35;
-      for (const sec of sections) {
-        if (sec.getBoundingClientRect().top <= threshold) {
-          activeId = sec.id;
+      const thresholdY = scrollY + cachedVh * 0.35;
+      for (let i = 0; i < cachedTops.length; i++) {
+        if (cachedTops[i] <= thresholdY) {
+          activeId = sections[i].id;
         }
       }
     }
 
-    links.forEach((l) => {
-      l.dataset.active = l.dataset.railLink === activeId ? 'true' : 'false';
-    });
+    if (activeId !== lastActiveId) {
+      lastActiveId = activeId;
+      for (let i = 0; i < links.length; i++) {
+        links[i].dataset.active = links[i].dataset.railLink === activeId ? 'true' : 'false';
+      }
+    }
+  };
+
+  const schedule = () => {
+    if (!ticking) {
+      ticking = true;
+      requestAnimationFrame(update);
+    }
   };
 
   const ac = new AbortController();
+  const { signal } = ac;
+  const shell = document.getElementById('page-shell');
+  const ro = shell
+    ? new ResizeObserver(() => {
+        refreshOffsets();
+        schedule();
+      })
+    : null;
+  if (ro && shell) ro.observe(shell);
+
+  window.addEventListener('scroll', schedule, { passive: true, signal });
   window.addEventListener(
-    'scroll',
+    'resize',
     () => {
-      if (!ticking) {
-        ticking = true;
-        requestAnimationFrame(update);
-      }
+      refreshOffsets();
+      schedule();
     },
-    { passive: true, signal: ac.signal }
+    { passive: true, signal }
   );
-  window.addEventListener('pagehide', () => ac.abort(), { once: true });
+  window.addEventListener('pagehide', () => {
+    ro?.disconnect();
+    ac.abort();
+  }, { once: true });
+
+  refreshOffsets();
   update();
 }
 
@@ -922,11 +1047,19 @@ function lazyInitFooterTopography() {
   }
 
   let loaded = false;
+  let modPromise: Promise<typeof import('./topography')> | null = null;
+  const preload = () => {
+    if (!modPromise) modPromise = import('./topography');
+    return modPromise;
+  };
+
   const mount = () => {
     if (loaded) return;
     loaded = true;
-    import('./topography')
-      .then(({ initFooterTopography }) => initFooterTopography())
+    preload()
+      .then(({ initFooterTopography }) => {
+        runWhenScrollIdle(() => initFooterTopography());
+      })
       .catch(() => {
         footer.dataset.fallback = 'true';
       });
@@ -934,16 +1067,19 @@ function lazyInitFooterTopography() {
 
   const load = (immediate = false) => {
     if (loaded) return;
+    preload();
     if (immediate) {
       mount();
       return;
     }
-    const ric = (window as Window & { requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number }).requestIdleCallback;
-    if (typeof ric === 'function') {
-      ric(mount, { timeout: 250 });
-    } else {
-      window.setTimeout(mount, 0);
-    }
+    runWhenScrollIdle(() => {
+      const ric = (window as Window & { requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number }).requestIdleCallback;
+      if (typeof ric === 'function') {
+        ric(mount, { timeout: 600 });
+      } else {
+        window.setTimeout(mount, 0);
+      }
+    });
   };
 
   if (!('IntersectionObserver' in window)) {
@@ -963,17 +1099,21 @@ function lazyInitFooterTopography() {
   );
   io.observe(footer);
 
-  // On fast, unconstrained connections, warm the 10.8 KB Topography chunk & compile shaders
-  // during idle time after load so scrolling past GitHub Activity doesn't stall mid-scroll.
+  // Preload the tiny Topography JS chunk while idle, and compile WebGL2 shaders
+  // ONLY after genuine idle so scrolling never hitches.
   let idleTimer = 0;
   if (!perf.slowNetwork && !perf.isLowPower) {
     const warm = () => {
-      if (loaded) return;
-      io.disconnect();
-      load(false);
+      if (loaded || userScrolling) return;
+      preload();
+      runWhenScrollIdle(() => {
+        if (loaded) return;
+        io.disconnect();
+        load(false);
+      });
     };
     const scheduleWarm = () => {
-      idleTimer = window.setTimeout(warm, 900);
+      idleTimer = window.setTimeout(warm, 2600);
     };
     if (document.readyState === 'complete') scheduleWarm();
     else window.addEventListener('load', scheduleWarm, { once: true });
@@ -1002,45 +1142,61 @@ function lazyInitSeizureArmband() {
 
   const perf = getPerfProfile();
   const isLowEnd = perf.lowCores && perf.lowMemory;
-  if (perf.reducedMotion || perf.isConstrained || perf.saveData || perf.slowNetwork || isLowEnd) {
+  if (
+    perf.reducedMotion ||
+    perf.isConstrained ||
+    perf.saveData ||
+    perf.slowNetwork ||
+    isLowEnd ||
+    typeof WebGL2RenderingContext === 'undefined'
+  ) {
     fallback();
     return;
   }
 
   let started = false;
+  let mounted = false;
+  let disposedPage = false;
   let dispose: (() => void) | null = null;
+  let sceneMod: typeof import('./seizure/scene') | null = null;
 
-  // Probe WebGL2 only once the card nears the viewport, so the initial page
-  // load never creates a WebGL context or downloads the Three.js chunk.
-  const supportsWebGL2 = (): boolean => {
+  const tryMountIfNear = () => {
+    if (disposedPage || mounted || !sceneMod) return;
+    const rect = root.getBoundingClientRect();
+    const nearViewport = rect.bottom > -240 && rect.top < window.innerHeight + 240;
+    if (!nearViewport) return;
+    mounted = true;
+    io.disconnect();
     try {
-      const probe = document.createElement('canvas');
-      const gl = probe.getContext('webgl2');
-      if (!gl) return false;
-      gl.getExtension('WEBGL_lose_context')?.loseContext();
-      return true;
+      const handle = sceneMod.mountSeizureArmband(root, () => {
+        dispose = null;
+      });
+      dispose = handle.dispose;
     } catch {
-      return false;
+      fallback();
     }
   };
 
   const load = () => {
-    if (started) return;
-    started = true;
-    if (!supportsWebGL2()) {
-      fallback();
+    if (mounted) return;
+    if (sceneMod) {
+      runWhenScrollIdle(tryMountIfNear);
       return;
     }
-    import('./seizure/scene')
-      .then(({ mountSeizureArmband }) => {
-        const handle = mountSeizureArmband(root, () => {
-          dispose = null;
+    if (started) return;
+    started = true;
+    // Fetch Three.js chunk only once scroll pauses (avoiding synchronous 618 KB JS parse mid-scroll!)
+    runWhenScrollIdle(() => {
+      if (disposedPage || mounted) return;
+      import('./seizure/scene')
+        .then((mod) => {
+          sceneMod = mod;
+          if (!disposedPage) runWhenScrollIdle(tryMountIfNear);
+        })
+        .catch(() => {
+          fallback();
         });
-        dispose = handle.dispose;
-      })
-      .catch(() => {
-        fallback();
-      });
+    });
   };
 
   if (!('IntersectionObserver' in window)) {
@@ -1051,17 +1207,17 @@ function lazyInitSeizureArmband() {
   const io = new IntersectionObserver(
     (entries) => {
       if (entries.some((e) => e.isIntersecting)) {
-        io.disconnect();
         load();
       }
     },
-    { rootMargin: '360px 0px' }
+    { rootMargin: '220px 0px' }
   );
   io.observe(root);
   window.addEventListener(
     'pagehide',
     (e) => {
       if (e.persisted) return; // keep the 3D scene alive for bfcache restores
+      disposedPage = true;
       io.disconnect();
       dispose?.();
       dispose = null;
@@ -1072,6 +1228,7 @@ function lazyInitSeizureArmband() {
 
 document.addEventListener('DOMContentLoaded', () => {
   applyPerfDataset();
+  initScrollActivityCoordinator();
   initSectionIndex();
   initCopyEmail();
   initAccordions();
@@ -1085,6 +1242,7 @@ document.addEventListener('DOMContentLoaded', () => {
   initDynamicCards();
   initCountUps();
   initHeatmapTooltips();
+  initLiveGitHubActivity();
   initCredentialDialog();
   initFlickeringGrids();
   initHalftoneFields();

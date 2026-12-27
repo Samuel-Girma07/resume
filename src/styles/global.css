@@ -257,9 +257,10 @@
 }
 
 /* 3. Dynamic Project Card: clean spotlight + neutral border glow (no tilt skew or glare wash) */
-.dynamic-card {
+.dynamic-card,
+.zz-surface {
   position: relative;
-  transition: border-color 220ms ease;
+  transition: border-color 260ms ease, box-shadow 420ms ease;
 }
 .dynamic-card::before {
   content: "";
@@ -700,83 +701,8 @@ html[data-perf="low"] .seizure-toggle[data-exploded="true"] {
 
 /* ==========================================================================
    SCROLL-DRIVEN ZIG-ZAG TRAIL & MONOCHROME TOPOGRAPHY FOOTER
-   Theme-matched: Pure White + subtle warm amber aura in Dark, Graphite in Light
+   Rendered via viewport-fixed 2D canvas (#scroll-zigzag-canvas) for locked 60fps
    ========================================================================== */
-@keyframes zzDotPulse {
-  0%, 100% {
-    transform: scale(0.95);
-    opacity: 0.72;
-  }
-  50% {
-    transform: scale(1.16);
-    opacity: 1;
-  }
-}
-
-/* 4-layer pure-vector luminous trail (zero feGaussianBlur offscreen cost) */
-.zz-stroke-outer {
-  stroke: rgba(255, 248, 238, 0.085);
-  stroke-width: 8.5;
-}
-.zz-stroke-mid {
-  stroke: rgba(255, 248, 235, 0.2);
-  stroke-width: 3.8;
-}
-.zz-stroke-main {
-  stroke: #f5f5f5;
-  stroke-width: 1.3;
-}
-.zz-stroke-core {
-  stroke: #ffffff;
-  stroke-width: 0.58;
-}
-.zz-dot-halo-outer {
-  transform-box: fill-box;
-  transform-origin: center;
-  animation: zzDotPulse 2.8s ease-in-out infinite;
-}
-#scroll-zigzag-svg[data-dot-visible="false"] .zz-dot-halo-outer {
-  animation-play-state: paused;
-}
-.zz-dot-core {
-  fill: #ffffff;
-}
-.zz-ripple-ring {
-  stroke: #ffffff;
-}
-
-/* Element-aware waypoint beads: pre-glow softly, then ping amber when the dot passes */
-.zz-waypoint-core {
-  fill: #ffffff;
-  transition: fill 500ms ease;
-}
-.zz-waypoint-core.is-hot {
-  fill: #f5b942;
-}
-.zz-waypoint-halo {
-  fill: none;
-  stroke: #f5b942;
-  stroke-width: 1.15;
-  opacity: 0;
-  transform-box: fill-box;
-  transform-origin: center;
-  pointer-events: none;
-}
-
-/* Asset touch response: a short warm slice of the line + a tiny fading bead */
-.zz-stroke-touch {
-  stroke: rgba(255, 243, 220, 0.9);
-  stroke-width: 2.1;
-  opacity: 0;
-  pointer-events: none;
-}
-.zz-touch-bead {
-  fill: rgba(255, 246, 228, 0.9);
-  opacity: 0;
-  transform-box: fill-box;
-  transform-origin: center;
-  pointer-events: none;
-}
 
 /* Soft echo on UI controls as the trail passes their row (no rings, no portrait) */
 #hero [data-magnet],
@@ -798,7 +724,7 @@ html[data-perf="low"] .seizure-toggle[data-exploded="true"] {
 }
 #skills [data-skill-pill],
 #skills #skill-evidence-clear {
-  transition: opacity 200ms ease, transform 200ms ease, border-color 320ms ease, background-color 320ms ease, box-shadow 420ms ease, color 320ms ease;
+  transition: opacity 200ms ease, transform 240ms cubic-bezier(0.22, 1, 0.36, 1), border-color 280ms ease, background-color 280ms ease, box-shadow 360ms ease, color 280ms ease;
 }
 #hero [data-magnet][data-zz-touch="true"],
 #hero [data-open-palette][data-zz-touch="true"],
@@ -813,32 +739,30 @@ html[data-perf="low"] .seizure-toggle[data-exploded="true"] {
 #contact [data-copy-email][data-zz-touch="true"],
 #contact #toggle-contact-form[data-zz-touch="true"],
 #contact #cf-submit[data-zz-touch="true"] {
-  border-color: rgba(245, 185, 66, 0.34);
-  box-shadow: 0 0 0 1px rgba(245, 185, 66, 0.06), 0 0 10px rgba(245, 185, 66, 0.06);
+  border-color: rgba(245, 185, 66, 0.42);
+  box-shadow: 0 0 0 1px rgba(245, 185, 66, 0.08), 0 0 12px rgba(245, 185, 66, 0.09);
 }
 #skills [data-skill-pill][data-zz-touch="true"] {
-  background-color: rgba(245, 185, 66, 0.035);
+  background-color: rgba(245, 185, 66, 0.055);
+  transform: translateY(-1px);
+}
+#contact [data-zz-pill][data-zz-touch="true"] {
+  box-shadow: 0 0 0 2px rgba(245, 185, 66, 0.24), 0 0 18px rgba(245, 185, 66, 0.22);
 }
 #work [data-exp-toggle][data-zz-touch="true"] {
-  background-color: rgba(255, 255, 255, 0.022);
+  background-color: rgba(255, 255, 255, 0.024);
 }
 #work a[href][data-zz-touch="true"] {
-  text-shadow: 0 0 10px rgba(245, 185, 66, 0.18);
+  text-shadow: 0 0 10px rgba(245, 185, 66, 0.2);
 }
 #education .flex.items-start {
   border-radius: 10px;
 }
 #education .flex.items-start[data-zz-touch="true"] {
-  background-color: rgba(255, 255, 255, 0.018);
+  background-color: rgba(255, 255, 255, 0.02);
 }
 #projects [data-project-extra="true"][data-zz-touch="true"]:not(:hover) {
-  border-color: rgba(245, 185, 66, 0.22);
-}
-#gh-heatmap-grid {
-  transition: box-shadow 420ms ease;
-}
-#gh-heatmap-grid[data-zz-touch="true"] {
-  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.07);
+  border-color: rgba(245, 185, 66, 0.26);
 }
 
 /* Subtle element reactions while the trail passes */
@@ -846,12 +770,22 @@ html[data-perf="low"] .seizure-toggle[data-exploded="true"] {
   transition: text-shadow 480ms ease;
 }
 #main-content > section[data-zz-kiss="true"] h2 {
-  text-shadow: 0 0 26px rgba(245, 158, 11, 0.42);
+  text-shadow: 0 0 26px rgba(245, 158, 11, 0.44);
 }
-.dynamic-card[data-zz-kiss="true"]:not(:hover) {
-  border-color: rgba(245, 158, 11, 0.34);
-  box-shadow: 0 0 0 1px rgba(245, 158, 11, 0.07), 0 12px 32px rgba(245, 158, 11, 0.06);
-  transition: border-color 260ms ease, box-shadow 520ms ease;
+.dynamic-card[data-zz-kiss="true"]:not(:hover),
+.zz-surface[data-zz-kiss="true"] {
+  border-color: rgba(245, 158, 11, 0.28);
+  box-shadow: 0 10px 28px rgba(245, 158, 11, 0.055);
+}
+.dynamic-card[data-zz-kiss="true"] .rounded-full > .rounded-full {
+  box-shadow: 0 0 8px 1px currentColor;
+}
+.ticket-stub {
+  transition: transform 550ms cubic-bezier(0.22, 1, 0.36, 1), translate 480ms cubic-bezier(0.22, 1, 0.36, 1), scale 480ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+.ticket-stub[data-zz-ticket="true"] {
+  translate: 0 -2px;
+  scale: 1.035;
 }
 
 /* Station node highlights (Experience logos/bullets + Achievement/Education logos) — nodes only, no prose brightening */
@@ -875,26 +809,6 @@ html[data-perf="low"] .seizure-toggle[data-exploded="true"] {
   background-color: #f5b942;
   box-shadow: 0 0 0 2px rgba(245, 185, 66, 0.26), 0 0 11px rgba(245, 185, 66, 0.82);
   transform: scale(1.25);
-}
-.zz-waypoint-halo--compact {
-  stroke-width: 1;
-}
-
-/* Slightly softer trail opacity on mobile & clean legibility behind text */
-#scroll-zigzag-svg {
-  opacity: 0.92;
-}
-@media (max-width: 767px) {
-  #scroll-zigzag-svg {
-    opacity: 0.52;
-  }
-  #scroll-zigzag-svg .zz-stroke-outer {
-    stroke: rgba(255, 248, 238, 0.07);
-    stroke-width: 6.2;
-  }
-  #scroll-zigzag-svg .zz-stroke-main {
-    stroke-width: 1.4;
-  }
 }
 
 /* Keep right-rail SectionIndex labels crisp when white Topography waves pass behind */
@@ -1196,20 +1110,17 @@ html.has-scroll-fx #main-content > section:not(#hero) .blur-fade {
   animation: none;
 }
 
-/* Section Headings (#main-content > section:not(#hero) h2) */
+/* Section Headings (#main-content > section:not(#hero) h2) — pure compositor opacity + transform */
 html.has-scroll-fx #main-content > section:not(#hero, #contact) h2:not([data-fx-revealed="true"]) {
   opacity: 0;
   transform: translate3d(0, 9px, 0);
-  filter: blur(4px);
 }
 #main-content > section:not(#hero, #contact) h2[data-fx-revealed="true"] {
   opacity: 1;
   transform: none;
-  filter: none;
   transition:
-    opacity 540ms cubic-bezier(0.22, 1, 0.36, 1) var(--fx-delay, 0ms),
-    transform 580ms cubic-bezier(0.22, 1, 0.36, 1) var(--fx-delay, 0ms),
-    filter 540ms cubic-bezier(0.22, 1, 0.36, 1) var(--fx-delay, 0ms),
+    opacity 500ms cubic-bezier(0.22, 1, 0.36, 1) var(--fx-delay, 0ms),
+    transform 540ms cubic-bezier(0.22, 1, 0.36, 1) var(--fx-delay, 0ms),
     text-shadow 480ms ease;
 }
 
@@ -1232,10 +1143,9 @@ html.has-scroll-fx:not([data-perf="low"]) #main-content > section:not(#hero, #co
   transition: opacity 260ms ease;
 }
 
-/* Experience rows ([data-exp-id]) — keep row/logo/bullet Y-positions exact for zig-zag */
+/* Experience rows ([data-exp-id]) — pure compositor, keep logo/bullet Y exact for zig-zag */
 html.has-scroll-fx #work [data-exp-id]:not([data-fx-revealed="true"]) {
   opacity: 0;
-  filter: blur(4px);
 }
 html.has-scroll-fx #work [data-exp-id]:not([data-fx-revealed="true"]) [data-zz-node="exp-logo"] {
   transform: scale(0.84);
@@ -1248,65 +1158,58 @@ html.has-scroll-fx #work [data-exp-id]:not([data-fx-revealed="true"]) .exp-accor
 }
 #work [data-exp-id][data-fx-revealed="true"] {
   opacity: 1;
-  filter: none;
-  transition:
-    opacity 540ms cubic-bezier(0.22, 1, 0.36, 1) var(--fx-delay, 0ms),
-    filter 540ms cubic-bezier(0.22, 1, 0.36, 1) var(--fx-delay, 0ms);
+  transition: opacity 500ms cubic-bezier(0.22, 1, 0.36, 1) var(--fx-delay, 0ms);
 }
 #work [data-exp-id][data-fx-revealed="true"] [data-zz-node="exp-logo"] {
   transform: none;
   transition:
-    transform 560ms cubic-bezier(0.22, 1, 0.36, 1) var(--fx-delay, 0ms),
+    transform 520ms cubic-bezier(0.22, 1, 0.36, 1) var(--fx-delay, 0ms),
     border-color 300ms ease,
     box-shadow 300ms ease;
 }
 #work [data-exp-id][data-fx-revealed="true"] .flex-1 {
   transform: none;
-  transition: transform 580ms cubic-bezier(0.22, 1, 0.36, 1) calc(var(--fx-delay, 0ms) + 40ms);
+  transition: transform 540ms cubic-bezier(0.22, 1, 0.36, 1) calc(var(--fx-delay, 0ms) + 40ms);
 }
 #work [data-exp-id][data-fx-revealed="true"] .exp-accordion li > span:last-child,
 #work [data-exp-id][data-fx-revealed="true"] .exp-accordion p,
 #work [data-exp-id][data-fx-revealed="true"] .exp-accordion .flex-wrap {
   transform: none;
-  transition: transform 540ms cubic-bezier(0.22, 1, 0.36, 1) calc(var(--fx-delay, 0ms) + 80ms);
+  transition: transform 500ms cubic-bezier(0.22, 1, 0.36, 1) calc(var(--fx-delay, 0ms) + 80ms);
 }
 
-/* Primary Project cards + subtle media frame reveal */
+/* Primary Project cards + subtle media frame reveal (zero blur raster stall) */
 html.has-scroll-fx #projects [data-dynamic-card]:not([data-project-extra="true"]):not([data-fx-revealed="true"]) {
   opacity: 0;
-  transform: translate3d(0, 16px, 0) scale(0.985);
-  filter: blur(4px);
+  transform: translate3d(0, 14px, 0) scale(0.985);
 }
 html.has-scroll-fx #projects [data-dynamic-card]:not([data-project-extra="true"]):not([data-fx-revealed="true"]) .project-frame > div,
 html.has-scroll-fx #projects [data-dynamic-card]:not([data-project-extra="true"]):not([data-fx-revealed="true"]) .seizure-stage {
   opacity: 0;
-  transform: translate3d(0, 14px, 0) scale(0.97);
+  transform: translate3d(0, 12px, 0) scale(0.975);
 }
 #projects [data-dynamic-card]:not([data-project-extra="true"])[data-fx-revealed="true"] {
   opacity: 1;
   transform: none;
-  filter: none;
   transition:
-    opacity 560ms cubic-bezier(0.22, 1, 0.36, 1) var(--fx-delay, 0ms),
-    transform 620ms cubic-bezier(0.22, 1, 0.36, 1) var(--fx-delay, 0ms),
-    filter 560ms cubic-bezier(0.22, 1, 0.36, 1) var(--fx-delay, 0ms),
-    border-color 220ms ease,
-    box-shadow 520ms ease;
+    opacity 500ms cubic-bezier(0.22, 1, 0.36, 1) var(--fx-delay, 0ms),
+    transform 560ms cubic-bezier(0.22, 1, 0.36, 1) var(--fx-delay, 0ms),
+    border-color 240ms ease,
+    box-shadow 420ms ease;
 }
 #projects [data-dynamic-card]:not([data-project-extra="true"])[data-fx-revealed="true"] .project-frame > div,
 #projects [data-dynamic-card]:not([data-project-extra="true"])[data-fx-revealed="true"] .seizure-stage {
-  animation: fxFrameIn 640ms cubic-bezier(0.22, 1, 0.36, 1) calc(var(--fx-delay, 0ms) + 90ms) backwards;
+  animation: fxFrameIn 580ms cubic-bezier(0.22, 1, 0.36, 1) calc(var(--fx-delay, 0ms) + 80ms) backwards;
 }
 
 /* Extra projects pop-in only after Show More expands */
 [data-fx-extra-pop="true"] {
-  animation: fxExtraPop 500ms cubic-bezier(0.22, 1, 0.36, 1) var(--fx-delay, 0ms) backwards;
+  animation: fxExtraPop 480ms cubic-bezier(0.22, 1, 0.36, 1) var(--fx-delay, 0ms) backwards;
 }
 
-/* Achievements items + ticket stubs + framed previews */
+/* Achievements items + ticket stubs + framed previews (pure compositor) */
 html.has-scroll-fx #achievements [data-ach-id]:not([data-fx-revealed="true"]) {
   opacity: 0;
-  filter: blur(4px);
 }
 html.has-scroll-fx #achievements [data-ach-id]:not([data-fx-revealed="true"]) [data-zz-node="ach-logo"] {
   transform: scale(0.82);
@@ -1324,15 +1227,12 @@ html.has-scroll-fx #achievements [data-ach-id]:not([data-fx-revealed="true"]) .t
 }
 #achievements [data-ach-id][data-fx-revealed="true"] {
   opacity: 1;
-  filter: none;
-  transition:
-    opacity 540ms cubic-bezier(0.22, 1, 0.36, 1) var(--fx-delay, 0ms),
-    filter 540ms cubic-bezier(0.22, 1, 0.36, 1) var(--fx-delay, 0ms);
+  transition: opacity 500ms cubic-bezier(0.22, 1, 0.36, 1) var(--fx-delay, 0ms);
 }
 #achievements [data-ach-id][data-fx-revealed="true"] [data-zz-node="ach-logo"] {
   transform: none;
   transition:
-    transform 560ms cubic-bezier(0.22, 1, 0.36, 1) var(--fx-delay, 0ms),
+    transform 520ms cubic-bezier(0.22, 1, 0.36, 1) var(--fx-delay, 0ms),
     border-color 300ms ease,
     box-shadow 300ms ease;
 }
@@ -1341,41 +1241,45 @@ html.has-scroll-fx #achievements [data-ach-id]:not([data-fx-revealed="true"]) .t
 #achievements [data-ach-id][data-fx-revealed="true"] .flex-1 > p,
 #achievements [data-ach-id][data-fx-revealed="true"] .flex-1 > div:not(:first-child):not(.sm\:hidden) {
   transform: none;
-  transition: transform 580ms cubic-bezier(0.22, 1, 0.36, 1) calc(var(--fx-delay, 0ms) + 45ms);
+  transition: transform 540ms cubic-bezier(0.22, 1, 0.36, 1) calc(var(--fx-delay, 0ms) + 45ms);
 }
 #achievements [data-ach-id][data-fx-revealed="true"] .sm\:hidden > *,
 #achievements [data-ach-id][data-fx-revealed="true"] .sm\:block > * {
-  animation: fxFrameIn 620ms cubic-bezier(0.22, 1, 0.36, 1) calc(var(--fx-delay, 0ms) + 90ms) backwards;
+  animation: fxFrameIn 560ms cubic-bezier(0.22, 1, 0.36, 1) calc(var(--fx-delay, 0ms) + 80ms) backwards;
 }
 #achievements [data-ach-id][data-fx-revealed="true"] .ticket-stub {
-  animation: fxTicketIn 620ms cubic-bezier(0.22, 1, 0.36, 1) calc(var(--fx-delay, 0ms) + 120ms) backwards;
+  animation: fxTicketIn 560ms cubic-bezier(0.22, 1, 0.36, 1) calc(var(--fx-delay, 0ms) + 110ms) backwards;
 }
 
-/* GitHub Activity card + heatmap cell wave + weekday rhythm scaleY bars */
+/* GitHub Activity card + single compositor heatmap reveal (replaces 371 per-cell keyframe tracks) */
 html.has-scroll-fx #github-activity > div:not([data-fx-revealed="true"]) {
   opacity: 0;
   transform: translate3d(0, 14px, 0) scale(0.99);
-  filter: blur(4px);
 }
 #github-activity > div[data-fx-revealed="true"] {
   opacity: 1;
   transform: none;
-  filter: none;
   transition:
-    opacity 560ms cubic-bezier(0.22, 1, 0.36, 1),
-    transform 600ms cubic-bezier(0.22, 1, 0.36, 1),
-    filter 560ms cubic-bezier(0.22, 1, 0.36, 1),
-    border-color 280ms ease,
-    box-shadow 480ms ease;
+    opacity 500ms cubic-bezier(0.22, 1, 0.36, 1),
+    transform 540ms cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 240ms ease,
+    box-shadow 420ms ease;
 }
 #github-activity [aria-label*="Weekday"] > div > span > span,
 #github-activity [data-gh-weekday-bar],
 #github-activity [data-gh-rhythm-bar] {
   transform-origin: bottom center;
 }
-html.has-scroll-fx #github-activity:not([data-fx-gh-revealed="true"]) #gh-heatmap-grid .gh-cell:not(.gh-cell-empty) {
+html.has-scroll-fx #github-activity:not([data-fx-gh-revealed="true"]) #gh-heatmap-grid {
   opacity: 0;
-  transform: scale(0.35);
+  transform: translate3d(0, 6px, 0);
+}
+#github-activity[data-fx-gh-revealed="true"] #gh-heatmap-grid {
+  opacity: 1;
+  transform: none;
+  transition:
+    opacity 460ms cubic-bezier(0.22, 1, 0.36, 1) 80ms,
+    transform 520ms cubic-bezier(0.22, 1, 0.36, 1) 80ms;
 }
 html.has-scroll-fx #github-activity:not([data-fx-gh-revealed="true"]) [aria-label*="Weekday"] > div > span > span,
 html.has-scroll-fx #github-activity:not([data-fx-gh-revealed="true"]) [data-gh-weekday-bar],
@@ -1383,13 +1287,10 @@ html.has-scroll-fx #github-activity:not([data-fx-gh-revealed="true"]) [data-gh-r
   transform: scaleY(0);
   opacity: 0.15;
 }
-#github-activity[data-fx-gh-revealed="true"] #gh-heatmap-grid .gh-cell:not(.gh-cell-empty) {
-  animation: fxGhCellIn 420ms cubic-bezier(0.22, 1, 0.36, 1) var(--gh-wave-delay, 0ms) backwards;
-}
 #github-activity[data-fx-gh-revealed="true"] [aria-label*="Weekday"] > div > span > span,
 #github-activity[data-fx-gh-revealed="true"] [data-gh-weekday-bar],
 #github-activity[data-fx-gh-revealed="true"] [data-gh-rhythm-bar] {
-  animation: fxBarGrowY 560ms cubic-bezier(0.22, 1, 0.36, 1) calc(150ms + var(--bar-idx, 0) * 45ms) backwards;
+  animation: fxBarGrowY 520ms cubic-bezier(0.22, 1, 0.36, 1) calc(120ms + var(--bar-idx, 0) * 40ms) backwards;
 }
 
 /* Skills (.skill-pill staggered cascade wave on entry; selection dimming stays unblocked) */
@@ -1398,7 +1299,7 @@ html.has-scroll-fx #skills #skill-grid:not([data-fx-revealed="true"]) .skill-pil
   transform: translate3d(0, 10px, 0) scale(0.94);
 }
 #skills #skill-grid[data-fx-revealed="true"] .skill-pill {
-  animation: fxPillIn 440ms cubic-bezier(0.22, 1, 0.36, 1) var(--fx-delay, 0ms) backwards;
+  animation: fxPillIn 420ms cubic-bezier(0.22, 1, 0.36, 1) var(--fx-delay, 0ms) backwards;
 }
 #skills #skill-grid[data-has-selection="true"] .skill-pill {
   animation: none;
@@ -1407,7 +1308,6 @@ html.has-scroll-fx #skills #skill-grid:not([data-fx-revealed="true"]) .skill-pil
 /* Education rows + languages line — keep edu-logo center exact for zig-zag */
 html.has-scroll-fx #education > div > div:not([data-fx-revealed="true"]) {
   opacity: 0;
-  filter: blur(4px);
 }
 html.has-scroll-fx #education > div > div:not([data-fx-revealed="true"]) [data-zz-node="edu-logo"] {
   transform: scale(0.84);
@@ -1417,22 +1317,20 @@ html.has-scroll-fx #education > div > div:not([data-fx-revealed="true"]) .flex-1
 }
 #education > div > div[data-fx-revealed="true"] {
   opacity: 1;
-  filter: none;
   transition:
-    opacity 540ms cubic-bezier(0.22, 1, 0.36, 1) var(--fx-delay, 0ms),
-    filter 540ms cubic-bezier(0.22, 1, 0.36, 1) var(--fx-delay, 0ms),
+    opacity 500ms cubic-bezier(0.22, 1, 0.36, 1) var(--fx-delay, 0ms),
     background-color 320ms ease;
 }
 #education > div > div[data-fx-revealed="true"] [data-zz-node="edu-logo"] {
   transform: none;
   transition:
-    transform 560ms cubic-bezier(0.22, 1, 0.36, 1) var(--fx-delay, 0ms),
+    transform 520ms cubic-bezier(0.22, 1, 0.36, 1) var(--fx-delay, 0ms),
     border-color 300ms ease,
     box-shadow 300ms ease;
 }
 #education > div > div[data-fx-revealed="true"] .flex-1 {
   transform: none;
-  transition: transform 580ms cubic-bezier(0.22, 1, 0.36, 1) calc(var(--fx-delay, 0ms) + 45ms);
+  transition: transform 540ms cubic-bezier(0.22, 1, 0.36, 1) calc(var(--fx-delay, 0ms) + 45ms);
 }
 html.has-scroll-fx #education > div > p:not([data-fx-revealed="true"]) {
   opacity: 0;
@@ -1442,15 +1340,14 @@ html.has-scroll-fx #education > div > p:not([data-fx-revealed="true"]) {
   opacity: 1;
   transform: none;
   transition:
-    opacity 500ms cubic-bezier(0.22, 1, 0.36, 1) var(--fx-delay, 0ms),
-    transform 500ms cubic-bezier(0.22, 1, 0.36, 1) var(--fx-delay, 0ms);
+    opacity 480ms cubic-bezier(0.22, 1, 0.36, 1) var(--fx-delay, 0ms),
+    transform 480ms cubic-bezier(0.22, 1, 0.36, 1) var(--fx-delay, 0ms);
 }
 
-/* Contact card & internal actions */
+/* Contact card & internal actions (pure compositor) */
 html.has-scroll-fx #contact > div:not([data-fx-revealed="true"]) {
   opacity: 0;
-  transform: translate3d(0, 16px, 0) scale(0.985);
-  filter: blur(4px);
+  transform: translate3d(0, 14px, 0) scale(0.985);
 }
 html.has-scroll-fx #contact > div:not([data-fx-revealed="true"]) > .relative.z-10 > *:not(#contact-form-panel) {
   opacity: 0;
@@ -1459,13 +1356,11 @@ html.has-scroll-fx #contact > div:not([data-fx-revealed="true"]) > .relative.z-1
 #contact > div[data-fx-revealed="true"] {
   opacity: 1;
   transform: none;
-  filter: none;
   transition:
-    opacity 580ms cubic-bezier(0.22, 1, 0.36, 1),
-    transform 620ms cubic-bezier(0.22, 1, 0.36, 1),
-    filter 580ms cubic-bezier(0.22, 1, 0.36, 1),
-    border-color 320ms ease,
-    box-shadow 520ms ease;
+    opacity 520ms cubic-bezier(0.22, 1, 0.36, 1),
+    transform 560ms cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 240ms ease,
+    box-shadow 420ms ease;
 }
 #contact > div[data-fx-revealed="true"] > .relative.z-10 > *:not(#contact-form-panel) {
   opacity: 1;
@@ -1530,7 +1425,7 @@ html[data-perf="low"] #github-activity > div:not([data-fx-revealed="true"]),
 html[data-perf="low"] #contact > div:not([data-fx-revealed="true"]) {
   filter: none;
 }
-html[data-perf="low"] #gh-heatmap-grid .gh-cell:not(.gh-cell-empty),
+html[data-perf="low"] #gh-heatmap-grid,
 html[data-perf="low"] #github-activity [aria-label*="Weekday"] > div > span > span,
 html[data-perf="low"] #github-activity [data-gh-weekday-bar],
 html[data-perf="low"] #github-activity [data-gh-rhythm-bar],
@@ -1552,14 +1447,6 @@ html[data-perf="low"] #main-content > section:not(#hero, #contact) > h2::after {
     transform: translateY(0);
   }
 }
-html[data-perf="low"] .zz-dot-halo-outer {
-  animation: none;
-  opacity: 0.24;
-}
-html[data-perf="low"] .zz-stroke-touch,
-html[data-perf="low"] .zz-touch-bead {
-  display: none;
-}
 html[data-perf="low"] .beam-bloom {
   display: none;
 }
@@ -1576,7 +1463,9 @@ html[data-perf="low"] .certificate-dialog::backdrop {
   -webkit-backdrop-filter: none;
 }
 html[data-perf="low"] .dynamic-card::before,
-html[data-perf="low"] .dynamic-card::after {
+html[data-perf="low"] .dynamic-card::after,
+html[data-perf="low"] .zz-surface::before,
+html[data-perf="low"] .zz-surface::after {
   display: none;
 }
 
@@ -1611,7 +1500,7 @@ html[data-perf="low"] .dynamic-card::after {
   #achievements [data-ach-id] .sm\:block > *,
   #achievements [data-ach-id] .ticket-stub,
   #github-activity > div,
-  #gh-heatmap-grid .gh-cell:not(.gh-cell-empty),
+  #gh-heatmap-grid,
   #github-activity [aria-label*="Weekday"] > div > span > span,
   #github-activity [data-gh-weekday-bar],
   #github-activity [data-gh-rhythm-bar],
@@ -1649,12 +1538,7 @@ html[data-perf="low"] .dynamic-card::after {
   #skills #skill-grid[data-has-selection="true"] .skill-pill[aria-pressed="false"]:hover {
     opacity: 0.95 !important;
   }
-  .zz-dot-halo-outer {
-    animation: none;
-    opacity: 0.24;
-  }
-  .zz-stroke-touch,
-  .zz-touch-bead {
+  #scroll-zigzag-canvas {
     display: none;
   }
   .scroll-progress-rail,
@@ -1673,6 +1557,7 @@ html[data-perf="low"] .dynamic-card::after {
   .rail-dash,
   .launch-toast,
   .dynamic-card,
+  .zz-surface,
   .social-popover,
   .intake-node,
   [data-magnet],

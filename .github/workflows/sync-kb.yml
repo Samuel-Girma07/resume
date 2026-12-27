@@ -48,16 +48,21 @@ jobs:
             if (!res.ok) throw new Error(`GitHub API error: ${res.status}`);
             const repos = await res.json();
 
+            const prevByName = new Map((existing.repos || []).map((r) => [r.name, r]));
             const curatedExternal = (existing.repos || []).filter((r) => r.owner !== 'Samuel-Girma07');
             const curatedOwn = repos
               .filter((r) => !r.fork && !r.archived && ALLOWLIST.has(r.name))
-              .map((r) => ({
-                name: r.name,
-                owner: 'Samuel-Girma07',
-                description: r.description || '',
-                tech: [r.language].filter(Boolean),
-                url: r.html_url
-              }));
+              .map((r) => {
+                const prev = prevByName.get(r.name);
+                const liveTech = [r.language].filter(Boolean);
+                return {
+                  name: r.name,
+                  owner: 'Samuel-Girma07',
+                  description: r.description?.trim() || prev?.description || '',
+                  tech: liveTech.length ? liveTech : (prev?.tech || []),
+                  url: r.html_url
+                };
+              });
 
             existing.repos = [...curatedExternal, ...curatedOwn];
             existing.syncedAt = new Date().toISOString();

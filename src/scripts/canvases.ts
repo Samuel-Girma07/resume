@@ -44,6 +44,7 @@ export function initFlickeringGrids(): void {
     let pixels = new Uint32Array(0);
     let image: ImageData | null = null;
     let inView = false;
+    let scrollPaused = false;
     let rafId = 0;
     let lastTime = 0;
     let pointerX = -9999;
@@ -140,7 +141,7 @@ export function initFlickeringGrids(): void {
     };
 
     const tick = (now: number) => {
-      if (!inView || document.hidden || staticOnly) {
+      if (!inView || document.hidden || staticOnly || scrollPaused) {
         rafId = 0;
         return;
       }
@@ -168,11 +169,27 @@ export function initFlickeringGrids(): void {
     };
 
     const start = () => {
-      if (!staticOnly && !rafId && inView && !document.hidden) {
+      if (!staticOnly && !scrollPaused && !rafId && inView && !document.hidden) {
         lastTime = performance.now();
         rafId = requestAnimationFrame(tick);
       }
     };
+
+    window.addEventListener(
+      'portfolio:scroll-state',
+      (ev) => {
+        scrollPaused = Boolean((ev as CustomEvent<{ scrolling?: boolean }>).detail?.scrolling);
+        if (scrollPaused) {
+          if (rafId) {
+            cancelAnimationFrame(rafId);
+            rafId = 0;
+          }
+        } else {
+          start();
+        }
+      },
+      { signal }
+    );
 
     if (host && !staticOnly && !perf.isCoarsePointer) {
       host.addEventListener('pointermove', (e) => {
@@ -369,6 +386,7 @@ export function initHalftoneFields(): void {
     let h = 1;
     const dpr = 1;
     let inView = false;
+    let scrollPaused = false;
     let isActive = alwaysActive;
     let reveal = alwaysActive ? 1 : 0;
     let originX = 0;
@@ -504,7 +522,7 @@ export function initHalftoneFields(): void {
     };
 
     const tick = (now: number) => {
-      if (!inView || document.hidden || !isHostVisible()) {
+      if (!inView || document.hidden || !isHostVisible() || (scrollPaused && !ptrInside)) {
         rafId = 0;
         return;
       }
@@ -552,11 +570,27 @@ export function initHalftoneFields(): void {
     };
 
     const kick = () => {
-      if (!rafId && inView && !document.hidden && isHostVisible()) {
+      if (!rafId && inView && !document.hidden && isHostVisible() && (!scrollPaused || ptrInside)) {
         lastTs = performance.now();
         rafId = requestAnimationFrame(tick);
       }
     };
+
+    window.addEventListener(
+      'portfolio:scroll-state',
+      (ev) => {
+        scrollPaused = Boolean((ev as CustomEvent<{ scrolling?: boolean }>).detail?.scrolling);
+        if (scrollPaused && !ptrInside) {
+          if (rafId) {
+            cancelAnimationFrame(rafId);
+            rafId = 0;
+          }
+        } else if (!scrollPaused && inView && isHostVisible() && !staticOnly && (alwaysActive ? !perf.isLowPower : isActive || reveal > 0.005)) {
+          kick();
+        }
+      },
+      { signal }
+    );
 
     if (triggerEl && !alwaysActive) {
       triggerEl.addEventListener('pointerenter', (ev) => {
