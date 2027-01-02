@@ -61,8 +61,8 @@ const titleCaseName = (raw: string) =>
     .join(' ');
 
 /**
- * Validates responses from Google Apps Script Web Apps, which often return HTTP 200
- * even when doPost() catches an internal error or redirects to a Google sign-in HTML page.
+ * Validates JSON/text responses from contact mailers (FormSubmit.co AJAX / Apps Script),
+ * rejecting HTTP 200 error payloads (including FormSubmit's string `"false"`) or HTML redirects.
  */
 export async function assertContactResponseOk(res: Response): Promise<void> {
   if (!res.ok) throw new Error(`HTTP ${res.status}`);
@@ -76,6 +76,7 @@ export async function assertContactResponseOk(res: Response): Promise<void> {
     const data = JSON.parse(raw) as Record<string, unknown>;
     const status = typeof data.status === 'string' ? data.status.toLowerCase() : '';
     const result = typeof data.result === 'string' ? data.result.toLowerCase() : '';
+    const successStr = typeof data.success === 'string' ? data.success.toLowerCase() : '';
     if (
       status === 'error' ||
       status === 'fail' ||
@@ -84,6 +85,7 @@ export async function assertContactResponseOk(res: Response): Promise<void> {
       result === 'fail' ||
       data.ok === false ||
       data.success === false ||
+      successStr === 'false' ||
       Boolean(data.error)
     ) {
       throw new Error(typeof data.message === 'string' ? data.message : 'Mailer reported error');
@@ -92,6 +94,48 @@ export async function assertContactResponseOk(res: Response): Promise<void> {
     if (err instanceof SyntaxError) return;
     throw err;
   }
+}
+
+export async function sendPortfolioEmail(params: {
+  endpoint: string;
+  name: string;
+  email: string;
+  message: string;
+  source: string;
+}): Promise<void> {
+  const { endpoint, name, email, message, source } = params;
+  const isFormSubmit = /formsubmit\.co/i.test(endpoint);
+  const res = await fetch(endpoint, {
+    method: 'POST',
+    headers: isFormSubmit
+      ? {
+          'Content-Type': 'application/json',
+          Accept: 'application/json'
+        }
+      : undefined,
+    body: JSON.stringify(
+      isFormSubmit
+        ? {
+            name,
+            email,
+            message,
+            source,
+            _replyto: email,
+            _subject: `Portfolio message from ${name}`,
+            _template: 'table',
+            _captcha: 'false',
+            _honey: ''
+          }
+        : {
+            name,
+            email,
+            message,
+            timestamp: new Date().toISOString(),
+            source
+          }
+    )
+  });
+  await assertContactResponseOk(res);
 }
 
 export function parseAssistantAction(raw: string): ParsedReply {
@@ -476,17 +520,13 @@ export function createInChatComposer(options: {
     statusEl.className = 'min-w-0 flex-1 text-[11px] text-muted-foreground';
 
     try {
-      const res = await fetch(endpoint, {
-        method: 'POST',
-        body: JSON.stringify({
-          name,
-          email,
-          message,
-          timestamp: new Date().toISOString(),
-          source: `${window.location.href} (AI Concierge)`
-        })
+      await sendPortfolioEmail({
+        endpoint,
+        name,
+        email,
+        message,
+        source: `${window.location.href} (AI Concierge)`
       });
-      await assertContactResponseOk(res);
 
       card.textContent = '';
       card.className =

@@ -7,12 +7,12 @@ import { initSeizureModal } from './seizure-modal';
 import { initCvModal } from './cv-modal';
 import { createGenieAnimator } from './genie';
 import {
-  assertContactResponseOk,
   buildLocalFallbackReply,
   createInChatComposer,
   detectUserMessageIntent,
   mergeDrafts,
   parseAssistantAction,
+  sendPortfolioEmail,
   type ComposeDraft
 } from './ai-concierge';
 import { initScrollZigZag } from './zigzag';
@@ -776,17 +776,13 @@ function initContactForm() {
 
     let sentOk = false;
     try {
-      const res = await fetch(endpoint, {
-        method: 'POST',
-        body: JSON.stringify({
-          name,
-          email,
-          message,
-          timestamp: new Date().toISOString(),
-          source: window.location.href
-        })
+      await sendPortfolioEmail({
+        endpoint,
+        name,
+        email,
+        message,
+        source: window.location.href
       });
-      await assertContactResponseOk(res);
       sentOk = true;
       form.reset();
       statusEl.textContent = 'Message sent! Thank you — Samuel will reply soon.';
