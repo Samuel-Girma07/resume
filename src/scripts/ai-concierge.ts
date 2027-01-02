@@ -98,33 +98,34 @@ export async function assertContactResponseOk(res: Response): Promise<void> {
 
 export async function sendPortfolioEmail(params: {
   endpoint: string;
+  accessKey?: string;
   name: string;
   email: string;
   message: string;
   source: string;
 }): Promise<void> {
-  const { endpoint, name, email, message, source } = params;
-  const isFormSubmit = /formsubmit\.co/i.test(endpoint);
+  const { endpoint, accessKey, name, email, message, source } = params;
+  const isWeb3Forms = /api\.web3forms\.com/i.test(endpoint);
   const res = await fetch(endpoint, {
     method: 'POST',
-    headers: isFormSubmit
+    headers: isWeb3Forms
       ? {
           'Content-Type': 'application/json',
           Accept: 'application/json'
         }
       : undefined,
     body: JSON.stringify(
-      isFormSubmit
+      isWeb3Forms
         ? {
+            access_key: accessKey || '',
             name,
             email,
             message,
+            replyto: email,
+            subject: `Portfolio message from ${name}`,
+            from_name: 'Samuel Girma Portfolio',
             source,
-            _replyto: email,
-            _subject: `Portfolio message from ${name}`,
-            _template: 'table',
-            _captcha: 'false',
-            _honey: ''
+            botcheck: ''
           }
         : {
             name,
@@ -381,11 +382,12 @@ export function buildLocalFallbackReply(
 export function createInChatComposer(options: {
   draft: ComposeDraft;
   endpoint: string;
+  accessKey?: string;
   fallbackEmail: string;
   onSent: (summary: string) => void;
   onCancel?: () => void;
 }): HTMLElement {
-  const { draft, endpoint, fallbackEmail, onSent, onCancel } = options;
+  const { draft, endpoint, accessKey, fallbackEmail, onSent, onCancel } = options;
 
   const card = document.createElement('div');
   card.className =
@@ -522,6 +524,7 @@ export function createInChatComposer(options: {
     try {
       await sendPortfolioEmail({
         endpoint,
+        accessKey,
         name,
         email,
         message,

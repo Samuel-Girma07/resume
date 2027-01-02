@@ -98,6 +98,7 @@ const { contact } = profile.owner;
           <form
             id="contact-form"
             data-endpoint={contact.contactScriptUrl}
+            data-access-key={contact.web3formsKey}
             data-fallback-email={contact.email}
             novalidate
             class="mt-5 space-y-3.5 border-t border-border pt-5"

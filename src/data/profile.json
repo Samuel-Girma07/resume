@@ -31,7 +31,8 @@
       "websiteDisplay": "samuelgirmak.vercel.app",
       "cvPath": "/cv.pdf",
       "cvDownloadName": "Samuel_Girma_CV.pdf",
-      "contactScriptUrl": "https://formsubmit.co/ajax/samuelgirmakebenessa@gmail.com"
+      "contactScriptUrl": "https://api.web3forms.com/submit",
+      "web3formsKey": "e8d73dda-4ba8-46a2-88e3-e70d9a192e5f"
     }
   },
   "experience": [

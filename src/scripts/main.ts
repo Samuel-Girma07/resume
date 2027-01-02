@@ -728,6 +728,7 @@ function initContactForm() {
   if (!form) return;
 
   const endpoint = form.dataset.endpoint || '';
+  const accessKey = form.dataset.accessKey || '';
   const fallbackEmail = form.dataset.fallbackEmail || 'samuelgirmakebenessa@gmail.com';
   const nameIn = document.getElementById('cf-name') as HTMLInputElement;
   const emailIn = document.getElementById('cf-email') as HTMLInputElement;
@@ -778,6 +779,7 @@ function initContactForm() {
     try {
       await sendPortfolioEmail({
         endpoint,
+        accessKey,
         name,
         email,
         message,
@@ -1116,6 +1118,7 @@ function initToastAndPalette() {
   };
 
   const contactEndpoint = backdrop.dataset.contactEndpoint || '';
+  const contactKey = backdrop.dataset.contactKey || '';
   const fallbackEmail = backdrop.dataset.fallbackEmail || 'samuelgirmakebenessa@gmail.com';
   let assistantReplyCount = 0;
 
@@ -1125,6 +1128,7 @@ function initToastAndPalette() {
     const composer = createInChatComposer({
       draft,
       endpoint: contactEndpoint,
+      accessKey: contactKey,
       fallbackEmail,
       onSent: (summary) => {
         history.push({ role: 'assistant', content: summary });
