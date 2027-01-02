@@ -10,14 +10,14 @@ const { owner } = profile;
   data-open="false"
   data-anim="closed"
   aria-hidden="true"
-  class="cv-print-root modal-backdrop-smooth fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-5"
+  class="cv-print-root modal-backdrop-smooth fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-5"
 >
   <div
     id="cv-modal-dialog"
     role="dialog"
     aria-modal="true"
     aria-labelledby="cv-modal-title"
-    class="modal-shell-smooth mac-window-shell relative flex h-[min(86dvh,900px)] w-full max-w-[820px] flex-col overflow-hidden rounded-[16px] border border-white/12 bg-[#0e0f11] text-foreground shadow-[0_32px_90px_rgba(0,0,0,0.8)]"
+    class="modal-shell-smooth mac-window-shell relative flex h-[92dvh] sm:h-[min(86dvh,900px)] w-full max-w-[820px] flex-col overflow-hidden rounded-[16px] border border-white/12 bg-[#0e0f11] text-foreground shadow-[0_32px_90px_rgba(0,0,0,0.8)]"
   >
     <!-- Window Chrome Header -->
     <div class="no-print flex flex-wrap items-center justify-between gap-2 border-b border-white/10 bg-[#121316] px-4 py-2.5">
@@ -50,18 +50,19 @@ const { owner } = profile;
             <path d="M6 9V3a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v6" />
             <rect x="6" y="14" width="12" height="8" rx="1" />
           </svg>
-          <span>Print</span>
+          <span class="hidden sm:inline">Print</span>
         </button>
 
         <a
           href={owner.contact.cvPath}
           download={owner.contact.cvDownloadName}
-          class="inline-flex h-8 items-center gap-1.5 rounded-[8px] bg-primary px-3 text-xs font-semibold text-primary-foreground transition-opacity hover:opacity-90"
+          class="inline-flex h-8 items-center gap-1.5 rounded-[8px] bg-primary px-2.5 sm:px-3 text-xs font-semibold text-primary-foreground transition-opacity hover:opacity-90"
         >
           <svg class="size-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <path d="M12 3v12" /><path d="m7 10 5 5 5-5" /><path d="M5 21h14" />
           </svg>
-          <span>Download PDF</span>
+          <span class="hidden sm:inline">Download PDF</span>
+          <span class="sm:hidden">PDF</span>
         </a>
 
         <a

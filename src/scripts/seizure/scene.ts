@@ -138,7 +138,7 @@ export interface ArmbandSceneHandle {
   setExternalPause: (paused: boolean) => void;
   setExploded: (exploded: boolean) => void;
   focusComponent: (id: SeizureComponentId | null) => void;
-  resize: () => void;
+  resize: (immediateBuffer?: boolean) => void;
 }
 
 export interface ArmbandSceneOptions {
@@ -250,17 +250,17 @@ export function mountSeizureArmband(
   const hintEl = root.querySelector<HTMLElement>('[data-seizure-hint]');
   const coarsePointer = window.matchMedia('(pointer: coarse)').matches;
 
-  // Adaptive quality: low-power devices get a 1.5x pixel cap, smaller shadows,
-  // and a 30 fps render cap. Capable desktops render at up to 2x / 60 fps.
+  // Adaptive quality: cap DPR at 1.25x on low-power and 1.5x on desktop (~0.9 MP max)
+  // so Firefox WebRender and laptop GPUs stay locked at 60fps without visual loss.
   const lowPower = getPerfProfile().isLowPower;
-  const pixelRatioCap = lowPower ? 1.5 : 2;
+  const pixelRatioCap = lowPower ? 1.25 : 1.5;
   const frameInterval = lowPower ? 1000 / 30 : 0;
 
   /* ---------------------------- renderer --------------------------------- */
   const renderer = new THREE.WebGLRenderer({
     canvas,
     alpha: true,
-    antialias: true,
+    antialias: !lowPower,
     powerPreference: 'default',
     premultipliedAlpha: true
   });
@@ -270,6 +270,8 @@ export function mountSeizureArmband(
   renderer.toneMappingExposure = 1.0;
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFShadowMap;
+  renderer.shadowMap.autoUpdate = false;
+  renderer.shadowMap.needsUpdate = true;
 
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(FOV_DEG, 1, 0.1, 60);
@@ -290,7 +292,7 @@ export function mountSeizureArmband(
   key.position.set(2.6, 9.8, 5.2);
   key.target.position.set(0, 1.1, 0);
   key.castShadow = true;
-  const shadowSize = lowPower ? 512 : 1024;
+  const shadowSize = 512;
   key.shadow.mapSize.set(shadowSize, shadowSize);
   key.shadow.camera.left = -4.6;
   key.shadow.camera.right = 4.6;
@@ -418,6 +420,19 @@ export function mountSeizureArmband(
   let focusedShellSub: 'top' | 'bottom' = 'top';
   let pendingShellSub: 'top' | 'bottom' | null = null;
   let lastAnchorWasNull = true;
+  let lastAnchorComp: SeizureComponentId | null = null;
+  let lastAnchorX = -9999;
+  let lastAnchorY = -9999;
+  let lastAnchorVis = false;
+  let lastBufW = 0;
+  let lastBufH = 0;
+  let lastBufDpr = 0;
+  let bufResizeTimer = 0;
+  let needsRender = true;
+  let lastHoverRaycastAt = 0;
+  let idleLedTimer = 0;
+  let lastShadowP = -1;
+  let lastShadowSlidesSum = -1;
 
   function ensureComponentHighlightRig(): void {
     if (!materialsIsolated) {
@@ -717,11 +732,12 @@ export function mountSeizureArmband(
     }
   }
 
-  function emitAnchor(): void {
+  function emitAnchor(force = false): void {
     if (!options?.onAnchorUpdate) return;
     if (focusedComp === null) {
       if (!lastAnchorWasNull) {
         lastAnchorWasNull = true;
+        lastAnchorComp = null;
         options.onAnchorUpdate(null);
       }
       return;
@@ -729,8 +745,7 @@ export function mountSeizureArmband(
     const w = root.clientWidth;
     const h = root.clientHeight;
     if (w < 2 || h < 2) return;
-    scene.updateMatrixWorld(true);
-    camera.updateMatrixWorld(true);
+    // Matrices are already fresh right after renderer.render(scene, camera)
     computeAnchorWorld(focusedComp);
     anchorProj.copy(anchorWorld).project(camera);
     const x = (anchorProj.x * 0.5 + 0.5) * w;
@@ -742,7 +757,21 @@ export function mountSeizureArmband(
       x <= w + 24 &&
       y >= -24 &&
       y <= h + 24;
+    if (
+      !force &&
+      !lastAnchorWasNull &&
+      lastAnchorComp === focusedComp &&
+      lastAnchorVis === visible &&
+      Math.abs(x - lastAnchorX) < 0.4 &&
+      Math.abs(y - lastAnchorY) < 0.4
+    ) {
+      return;
+    }
     lastAnchorWasNull = false;
+    lastAnchorComp = focusedComp;
+    lastAnchorX = x;
+    lastAnchorY = y;
+    lastAnchorVis = visible;
     options.onAnchorUpdate({ compId: focusedComp, x, y, visible });
   }
 
@@ -825,17 +854,75 @@ export function mountSeizureArmband(
   }
 
   /* ------------------------------ render loop ---------------------------- */
-  function resize(): void {
+  function commitBufferResize(): void {
+    if (bufResizeTimer) {
+      window.clearTimeout(bufResizeTimer);
+      bufResizeTimer = 0;
+    }
+    if (disposed) return;
     const w = root.clientWidth;
     const h = root.clientHeight;
     if (w < 2 || h < 2) return;
-    // Crisp on retina phones (small canvas), capped at 1.5x/2x and ~1.4 MP.
-    const dpr = Math.min(window.devicePixelRatio || 1, pixelRatioCap, Math.sqrt(1400000 / (w * h)));
-    renderer.setPixelRatio(Math.max(1, dpr));
-    renderer.setSize(w, h, false);
+    const dpr = Math.max(
+      1,
+      Math.min(window.devicePixelRatio || 1, pixelRatioCap, Math.sqrt(900000 / (w * h)))
+    );
+    if (w !== lastBufW || h !== lastBufH || Math.abs(dpr - lastBufDpr) > 0.02) {
+      lastBufW = w;
+      lastBufH = h;
+      lastBufDpr = dpr;
+      renderer.setPixelRatio(dpr);
+      renderer.setSize(w, h, false);
+    }
     aspect = w / h;
     camera.aspect = aspect;
     camera.updateProjectionMatrix();
+    needsRender = true;
+  }
+
+  function resize(immediateBuffer = false): void {
+    const w = root.clientWidth;
+    const h = root.clientHeight;
+    if (w < 2 || h < 2) return;
+    const nextAspect = w / h;
+    if (Math.abs(nextAspect - aspect) > 0.0005) {
+      aspect = nextAspect;
+      camera.aspect = aspect;
+      camera.updateProjectionMatrix();
+      needsRender = true;
+    }
+    if (immediateBuffer || lastBufW === 0) {
+      commitBufferResize();
+    } else if (w !== lastBufW || h !== lastBufH) {
+      // Defer GPU framebuffer reallocation until CSS width transition settles (0 distortion via camera.aspect!)
+      if (bufResizeTimer) window.clearTimeout(bufResizeTimer);
+      bufResizeTimer = window.setTimeout(() => {
+        bufResizeTimer = 0;
+        commitBufferResize();
+        requestRender();
+      }, 140);
+    }
+  }
+
+  function isSceneAnimating(): boolean {
+    if (!manualMode) return true;
+    if (dragging) return true;
+    if (manualP !== manualTarget) return true;
+    if (targetCamYaw !== null || targetCamPitch !== null) return true;
+    for (let i = 0; i < focusSlides.length; i++) {
+      const target = focusLayerIdx === i ? 1 : 0;
+      if (Math.abs(target - focusSlides[i]) > 0.003) return true;
+    }
+    if (materialsIsolated) {
+      for (const compId of COMPONENT_IDS) {
+        const targetHl = focusedComp === compId ? 1 : 0;
+        const targetDim = focusedComp !== null && focusedComp !== compId ? 1 : 0;
+        if (Math.abs(targetHl - compHl[compId]) > 0.003 || Math.abs(targetDim - compDim[compId]) > 0.003) {
+          return true;
+        }
+      }
+    }
+    return false;
   }
 
   function update(dt: number): void {
@@ -854,9 +941,12 @@ export function mountSeizureArmband(
     if (!manualMode && isExplodedState() !== lastExplodedHud) syncHud();
 
     const kSlide = Math.min(1, dt * 8);
+    let slidesSum = 0;
     for (let i = 0; i < focusSlides.length; i++) {
       const target = focusLayerIdx === i ? 1 : 0;
       focusSlides[i] += (target - focusSlides[i]) * kSlide;
+      if (Math.abs(target - focusSlides[i]) < 0.002) focusSlides[i] = target;
+      slidesSum += focusSlides[i];
     }
 
     if (targetCamYaw !== null && !dragging) {
@@ -877,6 +967,13 @@ export function mountSeizureArmband(
     applyHighlightMaterials(dt);
     updateLeds(dt);
 
+    // Recompute shadow map ONLY when geometry layers actually move (never on idle or camera orbit!)
+    if (Math.abs(pNow - lastShadowP) > 0.001 || Math.abs(slidesSum - lastShadowSlidesSum) > 0.002) {
+      lastShadowP = pNow;
+      lastShadowSlidesSum = slidesSum;
+      renderer.shadowMap.needsUpdate = true;
+    }
+
     let yaw: number;
     if (manualMode) {
       yaw = manualYaw + userYaw;
@@ -888,20 +985,51 @@ export function mountSeizureArmband(
     updateCamera(pNow, yaw);
   }
 
+  function clearIdleLedTimer(): void {
+    if (idleLedTimer) {
+      window.clearTimeout(idleLedTimer);
+      idleLedTimer = 0;
+    }
+  }
+
   function frame(now: number): void {
     raf = 0;
     if (disposed) return;
     // Quantise to ~30 fps on low-power devices; skip extra repaint work.
-    if (frameInterval && lastFrameNow && now - lastFrameNow < frameInterval - 1) {
+    if (frameInterval && !needsRender && lastFrameNow && now - lastFrameNow < frameInterval - 1) {
       schedule();
       return;
     }
     const dt = lastNow ? Math.min(0.05, (now - lastNow) / 1000) : 0.016;
     lastNow = now;
     lastFrameNow = now;
+    needsRender = false;
     update(dt);
     renderer.render(scene, camera);
     emitAnchor();
+
+    if (isSceneAnimating()) {
+      schedule();
+    } else {
+      // Scene is visually settled: drop to 0% GPU while inspecting internal boards,
+      // or gentle 8fps LED shimmer when the top shell is clearly visible.
+      lastNow = 0;
+      if (focusedComp === null || focusedComp === 'shell') {
+        clearIdleLedTimer();
+        idleLedTimer = window.setTimeout(() => {
+          idleLedTimer = 0;
+          if (!disposed && visible && inViewport && !scrollPaused && !externalPaused) {
+            needsRender = true;
+            schedule();
+          }
+        }, 125);
+      }
+    }
+  }
+
+  function requestRender(): void {
+    needsRender = true;
+    clearIdleLedTimer();
     schedule();
   }
 
@@ -912,6 +1040,7 @@ export function mountSeizureArmband(
   }
 
   function pause(): void {
+    clearIdleLedTimer();
     if (raf) {
       cancelAnimationFrame(raf);
       raf = 0;
@@ -936,7 +1065,11 @@ export function mountSeizureArmband(
     if (activePointer === null) {
       if (e.pointerType !== 'touch' && options?.onComponentClick) {
         if (isExplodedState() && pNow >= 0.45) {
-          canvas.style.cursor = hitTestComponent(e.clientX, e.clientY) ? 'pointer' : '';
+          const now = performance.now();
+          if (now - lastHoverRaycastAt >= 90) {
+            lastHoverRaycastAt = now;
+            canvas.style.cursor = hitTestComponent(e.clientX, e.clientY) ? 'pointer' : '';
+          }
         } else {
           canvas.style.cursor = '';
         }
@@ -969,6 +1102,7 @@ export function mountSeizureArmband(
     lastY = e.clientY;
     userYaw -= dx * 0.0072;
     userPitch = clamp(userPitch + dy * 0.0052, -0.34, 0.6);
+    requestRender();
     if (e.cancelable) e.preventDefault();
   }
 
@@ -1039,6 +1173,7 @@ export function mountSeizureArmband(
         if (e.key === 'ArrowRight') userYaw -= 0.16;
         if (e.key === 'ArrowUp') userPitch = clamp(userPitch - 0.07, -0.34, 0.6);
         if (e.key === 'ArrowDown') userPitch = clamp(userPitch + 0.07, -0.34, 0.6);
+        requestRender();
       }
       // Keyboard toggle only when the stage itself is focused; the button
       // handles Enter/Space natively without double-toggling.
@@ -1052,11 +1187,8 @@ export function mountSeizureArmband(
 
   /* ------------------------------ observers ------------------------------ */
   const resizeObserver = new ResizeObserver(() => {
-    resize();
-    if (!disposed && !externalPaused && !scrollPaused && visible && inViewport) {
-      renderer.render(scene, camera);
-      emitAnchor();
-    }
+    resize(false);
+    requestRender();
   });
   resizeObserver.observe(root);
 
@@ -1122,6 +1254,11 @@ export function mountSeizureArmband(
 
   /* ------------------------------ lifecycle ------------------------------ */
   function disposeResources(): void {
+    clearIdleLedTimer();
+    if (bufResizeTimer) {
+      window.clearTimeout(bufResizeTimer);
+      bufResizeTimer = 0;
+    }
     resizeObserver.disconnect();
     viewObserver.disconnect();
     ac.abort();
@@ -1178,19 +1315,21 @@ export function mountSeizureArmband(
       if (disposed || externalPaused === paused) return;
       externalPaused = paused;
       if (externalPaused) pause();
-      else schedule();
+      else requestRender();
     },
     setExploded: (exploded: boolean) => {
       setExplodedState(exploded);
+      requestRender();
     },
     focusComponent: (id: SeizureComponentId | null) => {
       focusComponentState(id);
+      requestRender();
     },
-    resize: () => {
+    resize: (immediateBuffer = false) => {
       if (disposed) return;
-      resize();
-      renderer.render(scene, camera);
-      emitAnchor();
+      resize(immediateBuffer);
+      requestRender();
+      emitAnchor(true);
     },
     dispose: () => {
       teardown();

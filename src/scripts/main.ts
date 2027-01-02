@@ -1431,6 +1431,13 @@ function lazyInitSeizureArmband() {
 }
 
 document.addEventListener('DOMContentLoaded', () => {
+  // Unregister any legacy Service Worker that could pin stale HTML/JS on mobile browsers
+  if ('serviceWorker' in navigator) {
+    navigator.serviceWorker
+      .getRegistrations()
+      .then((regs) => regs.forEach((r) => r.unregister()))
+      .catch(() => {});
+  }
   applyPerfDataset();
   initScrollActivityCoordinator();
   initSectionIndex();

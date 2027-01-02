@@ -436,7 +436,7 @@ export function createInChatComposer(options: {
   nameIn.value = draft.name || '';
   nameIn.setAttribute('aria-label', 'Your name');
   nameIn.className =
-    'w-full rounded-[8px] border border-white/12 bg-background px-2.5 py-2 text-xs text-foreground placeholder:text-muted-foreground/60 focus:border-amber-400/60 focus:outline-none';
+    'w-full rounded-[8px] border border-white/12 bg-background px-2.5 py-2 text-base sm:text-xs text-foreground placeholder:text-muted-foreground/60 focus:border-amber-400/60 focus:outline-none';
 
   const emailIn = document.createElement('input');
   emailIn.type = 'email';
@@ -446,7 +446,7 @@ export function createInChatComposer(options: {
   emailIn.value = draft.email || '';
   emailIn.setAttribute('aria-label', 'Your email address');
   emailIn.className =
-    'w-full rounded-[8px] border border-white/12 bg-background px-2.5 py-2 text-xs text-foreground placeholder:text-muted-foreground/60 focus:border-amber-400/60 focus:outline-none';
+    'w-full rounded-[8px] border border-white/12 bg-background px-2.5 py-2 text-base sm:text-xs text-foreground placeholder:text-muted-foreground/60 focus:border-amber-400/60 focus:outline-none';
 
   row.append(nameIn, emailIn);
 
@@ -458,7 +458,7 @@ export function createInChatComposer(options: {
   msgIn.value = draft.message || '';
   msgIn.setAttribute('aria-label', 'Message to Samuel');
   msgIn.className =
-    'w-full resize-none rounded-[8px] border border-white/12 bg-background px-2.5 py-2 text-xs leading-relaxed text-foreground placeholder:text-muted-foreground/60 focus:border-amber-400/60 focus:outline-none';
+    'w-full resize-none rounded-[8px] border border-white/12 bg-background px-2.5 py-2 text-base sm:text-xs leading-relaxed text-foreground placeholder:text-muted-foreground/60 focus:border-amber-400/60 focus:outline-none';
 
   const footer = document.createElement('div');
   footer.className = 'flex flex-wrap items-center justify-between gap-2 pt-0.5';

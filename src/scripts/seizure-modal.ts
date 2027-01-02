@@ -236,6 +236,20 @@ export function initSeizureModal(): void {
   const leaderCardDot = document.getElementById('sz-leader-card-dot') as unknown as SVGCircleElement | null;
   const leaderAnchor = document.getElementById('sz-leader-anchor') as unknown as SVGGElement | null;
 
+  let cachedLeftRect: DOMRect | null = null;
+  let cachedStageRect: DOMRect | null = null;
+  let cachedRailRect: DOMRect | null = null;
+  let cachedCardW = 226;
+  let cachedCardH = 195;
+  let layoutDirty = true;
+  let lastLineKey = '';
+  let lastAppliedY = -9999;
+
+  const invalidateLayout = () => {
+    layoutDirty = true;
+    lastLineKey = '';
+  };
+
   const stopLayoutSync = () => {
     if (layoutSyncRaf) {
       cancelAnimationFrame(layoutSyncRaf);
@@ -246,21 +260,28 @@ export function initSeizureModal(): void {
   const stepLayoutSync = (now: number) => {
     layoutSyncRaf = 0;
     if (!isOpen) return;
+    invalidateLayout();
     if (modalScene) {
-      modalScene.resize();
+      // Cheap camera.aspect sync only (zero WebGL buffer reallocation during CSS width transition!)
+      modalScene.resize(false);
     } else if (lastAnchor) {
       updateCalloutGeometry(lastAnchor);
     }
     if (now < layoutSyncUntil) {
       layoutSyncRaf = requestAnimationFrame(stepLayoutSync);
+    } else if (modalScene) {
+      // One crisp backing-buffer resize once the width transition finishes
+      modalScene.resize(true);
     }
   };
 
-  const triggerLayoutSync = (durationMs = 360) => {
+  const triggerLayoutSync = (durationMs = 310) => {
+    invalidateLayout();
     if (getPerfProfile().reducedMotion) {
       requestAnimationFrame(() => {
         if (!isOpen) return;
-        modalScene?.resize();
+        invalidateLayout();
+        modalScene?.resize(true);
         if (lastAnchor) updateCalloutGeometry(lastAnchor);
       });
       return;
@@ -341,50 +362,52 @@ export function initSeizureModal(): void {
         calloutSvg.dataset.open = 'false';
         calloutSvg.dataset.mode = 'none';
       }
+      lastLineKey = '';
       return;
     }
 
-    const leftRect = leftSection.getBoundingClientRect();
-    const stageRect = modalStage.getBoundingClientRect();
+    if (layoutDirty || !cachedLeftRect || !cachedStageRect) {
+      cachedLeftRect = leftSection.getBoundingClientRect();
+      cachedStageRect = modalStage.getBoundingClientRect();
+      cachedRailRect = inspectRail ? inspectRail.getBoundingClientRect() : null;
+      cachedCardW = calloutEl.offsetWidth || 226;
+      cachedCardH = calloutEl.offsetHeight || 195;
+      layoutDirty = false;
+    }
+
+    const leftRect = cachedLeftRect;
+    const stageRect = cachedStageRect;
     if (leftRect.width < 2 || leftRect.height < 2 || stageRect.width < 2 || stageRect.height < 2) {
       return;
     }
 
     const ax = stageRect.left - leftRect.left + anchor.x;
     const ay = stageRect.top - leftRect.top + anchor.y;
-
-    leaderAnchor?.setAttribute('transform', `translate(${ax.toFixed(1)} ${ay.toFixed(1)})`);
-    calloutSvg.dataset.open = 'true';
-    calloutSvg.dataset.mode = 'line';
-
     const isDesktopSide = window.innerWidth >= 880;
-    const cardH = calloutEl.offsetHeight || 195;
+    const cardH = cachedCardH;
 
+    let targetY = 0;
     if (isDesktopSide) {
       const padTop = 14;
       const padBottom = 14;
       const maxOffset = Math.max(0, leftRect.height - padTop - padBottom - cardH);
-      const targetY = Math.min(Math.max(ay - padTop - cardH * 0.5, 0), maxOffset);
-      calloutEl.style.setProperty('--sz-callout-y', `${Math.round(targetY)}px`);
-    } else {
-      calloutEl.style.removeProperty('--sz-callout-y');
+      targetY = Math.round(Math.min(Math.max(ay - padTop - cardH * 0.5, 0), maxOffset));
     }
 
-    const calloutRect = calloutEl.getBoundingClientRect();
-    if (calloutRect.width < 2 || calloutRect.height < 2) return;
-
+    // Pure math card edges (ZERO forced synchronous reflow after style writes!)
     let cx = 0;
     let cy = 0;
     let d = '';
 
     if (isDesktopSide) {
-      const railRect = inspectRail?.getBoundingClientRect();
-      const cardTop = calloutRect.top - leftRect.top;
-      const cardBottom = calloutRect.bottom - leftRect.top;
-      const rawRight = railRect ? Math.min(calloutRect.right, railRect.right) : calloutRect.right;
-      const edgePad = Math.min(28, Math.max(8, calloutRect.height * 0.24));
+      const padTop = 14;
+      const cardTop = padTop + targetY;
+      const cardBottom = cardTop + cardH;
+      const railRightLocal = cachedRailRect ? cachedRailRect.right - leftRect.left : 244;
+      const cardRightLocal = Math.min(railRightLocal - 4, 14 + cachedCardW);
+      const edgePad = Math.min(28, Math.max(8, cardH * 0.24));
 
-      cx = Math.max(0, rawRight - leftRect.left);
+      cx = Math.max(0, cardRightLocal);
       cy =
         cardBottom - cardTop > edgePad * 2
           ? Math.min(Math.max(ay, cardTop + edgePad), cardBottom - edgePad)
@@ -401,12 +424,13 @@ export function initSeizureModal(): void {
         d = `M ${ax.toFixed(1)} ${ay.toFixed(1)} L ${kneeX.toFixed(1)} ${cy.toFixed(1)} L ${cx.toFixed(1)} ${cy.toFixed(1)}`;
       }
     } else {
-      const cardLeft = calloutRect.left - leftRect.left;
-      const cardRight = calloutRect.right - leftRect.left;
-      const cardTop = calloutRect.top - leftRect.top;
-      const cardBottom = calloutRect.bottom - leftRect.top;
-      cy = ay >= cardTop ? cardBottom : cardTop;
-      const pad = Math.min(24, Math.max(8, calloutRect.width * 0.15));
+      const cardLeft = 12;
+      const cardRight = Math.max(cardLeft + 40, leftRect.width - 12);
+      const railTopLocal = cachedRailRect ? cachedRailRect.top - leftRect.top : stageRect.bottom - leftRect.top;
+      const cardTop = railTopLocal + 4;
+      const cardBottom = cardTop + cardH;
+      cy = ay <= cardTop ? cardTop : cardBottom;
+      const pad = Math.min(24, Math.max(8, (cardRight - cardLeft) * 0.15));
       cx = Math.min(Math.max(ax, cardLeft + pad), cardRight - pad);
 
       const vDist = Math.abs(cy - ay);
@@ -419,6 +443,23 @@ export function initSeizureModal(): void {
       }
     }
 
+    const lineKey = `${ax.toFixed(1)}:${ay.toFixed(1)}:${cx.toFixed(1)}:${cy.toFixed(1)}:${targetY}`;
+    if (lineKey === lastLineKey && !needsLineDraw) return;
+    lastLineKey = lineKey;
+
+    if (isDesktopSide) {
+      if (targetY !== lastAppliedY) {
+        lastAppliedY = targetY;
+        calloutEl.style.setProperty('--sz-callout-y', `${targetY}px`);
+      }
+    } else if (lastAppliedY !== -9999) {
+      lastAppliedY = -9999;
+      calloutEl.style.removeProperty('--sz-callout-y');
+    }
+
+    leaderAnchor?.setAttribute('transform', `translate(${ax.toFixed(1)} ${ay.toFixed(1)})`);
+    calloutSvg.dataset.open = 'true';
+    calloutSvg.dataset.mode = 'line';
     leaderHalo?.setAttribute('d', d);
     leaderLine?.setAttribute('d', d);
     if (leaderCardDot) {
@@ -490,16 +531,24 @@ export function initSeizureModal(): void {
 
     if (openCallout) {
       renderCallout(compId);
+      invalidateLayout();
       if (isNewCallout) needsLineDraw = true;
       syncInspectState();
       if (calloutEl) {
         calloutEl.dataset.open = 'true';
         calloutEl.setAttribute('aria-hidden', 'false');
       }
+      // On phones (stacked scroll sheet), gently scroll top of modal into view so user sees 3D + description immediately
+      if (window.innerWidth < 768 && dialog.scrollTop > 16) {
+        dialog.scrollTo({ top: 0, behavior: 'smooth' });
+      }
       if (lastAnchor && lastAnchor.compId === compId) {
         updateCalloutGeometry(lastAnchor);
         requestAnimationFrame(() => {
-          if (calloutComp === compId && lastAnchor) updateCalloutGeometry(lastAnchor);
+          if (calloutComp === compId && lastAnchor) {
+            invalidateLayout();
+            updateCalloutGeometry(lastAnchor);
+          }
         });
       }
     } else {
@@ -554,7 +603,10 @@ export function initSeizureModal(): void {
       modalScene.setExternalPause(false);
       sync3DToView();
       requestAnimationFrame(() => {
-        if (isOpen) modalScene?.resize();
+        if (isOpen) {
+          invalidateLayout();
+          modalScene?.resize(true);
+        }
       });
       return;
     }
@@ -562,6 +614,7 @@ export function initSeizureModal(): void {
     const seq = ++mountSeq;
     const modReady = ensureSceneModule();
     cancelMount();
+    // Wait until the 340ms Genie flight finishes so WebGL shader compilation never stutters the modal open
     mountTimer = window.setTimeout(() => {
       mountTimer = 0;
       if (!isOpen || seq !== mountSeq) return;
@@ -590,13 +643,16 @@ export function initSeizureModal(): void {
           );
           sync3DToView();
           requestAnimationFrame(() => {
-            if (isOpen) modalScene?.resize();
+            if (isOpen) {
+              invalidateLayout();
+              modalScene?.resize(true);
+            }
           });
         })
         .catch(() => {
           modalStage.dataset.mode = 'fallback';
         });
-    }, 200);
+    }, 340);
   };
 
   /* -------------------- Modal Open / Close Lifecycle -------------------- */
@@ -737,16 +793,15 @@ export function initSeizureModal(): void {
     if (
       (e.target === dialog && e.propertyName === 'max-width') ||
       (e.target === inspectRail &&
-        (e.propertyName === 'width' || e.propertyName === 'grid-template-rows')) ||
-      (e.target === calloutEl && e.propertyName === 'margin-top')
+        (e.propertyName === 'width' || e.propertyName === 'max-height'))
     ) {
-      modalScene?.resize();
+      invalidateLayout();
+      modalScene?.resize(true);
       if (lastAnchor) updateCalloutGeometry(lastAnchor);
     }
   };
   dialog.addEventListener('transitionend', onLayoutTransitionEnd);
   inspectRail?.addEventListener('transitionend', onLayoutTransitionEnd);
-  calloutEl?.addEventListener('transitionend', onLayoutTransitionEnd);
 
   backdrop.addEventListener(
     'wheel',
@@ -806,7 +861,8 @@ export function initSeizureModal(): void {
     'resize',
     () => {
       if (!isOpen) return;
-      modalScene?.resize();
+      invalidateLayout();
+      modalScene?.resize(false);
       if (lastAnchor) updateCalloutGeometry(lastAnchor);
     },
     { passive: true }
