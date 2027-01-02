@@ -788,7 +788,8 @@ function initContactForm() {
       sentOk = true;
       form.reset();
       statusEl.textContent = 'Message sent! Thank you — Samuel will reply soon.';
-    } catch {
+    } catch (err) {
+      console.warn('[Portfolio Contact]', err);
       statusEl.textContent = '';
       const span = document.createElement('span');
       span.textContent = 'Could not submit online. Email directly: ';

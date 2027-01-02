@@ -6,6 +6,8 @@ const GITHUB_USERNAME = 'Samuel-Girma07';
 const CONTRIBUTIONS_URL = `https://github.com/users/${GITHUB_USERNAME}/contributions`;
 
 const ALLOWED_ORIGINS = new Set([
+  'https://samuelgirma.pro.et',
+  'https://www.samuelgirma.pro.et',
   'https://samuelgirmak.vercel.app',
   'http://localhost:4321',
   'http://localhost:3000',

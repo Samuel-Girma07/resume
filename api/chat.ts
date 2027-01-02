@@ -15,6 +15,8 @@ const FALLBACK_MODELS = [
 ];
 
 const ALLOWED_ORIGINS = new Set([
+  'https://samuelgirma.pro.et',
+  'https://www.samuelgirma.pro.et',
   'https://samuelgirmak.vercel.app',
   'http://localhost:4321',
   'http://localhost:3000',

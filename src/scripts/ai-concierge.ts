@@ -106,35 +106,36 @@ export async function sendPortfolioEmail(params: {
 }): Promise<void> {
   const { endpoint, accessKey, name, email, message, source } = params;
   const isWeb3Forms = /api\.web3forms\.com/i.test(endpoint);
+
+  if (isWeb3Forms) {
+    // Use native FormData + CORS-safelisted Accept header (no OPTIONS preflight, no botcheck false-positive)
+    const fd = new FormData();
+    fd.append('access_key', accessKey || '');
+    fd.append('name', name);
+    fd.append('email', email);
+    fd.append('message', message);
+    fd.append('replyto', email);
+    fd.append('subject', `Portfolio message from ${name}`);
+    fd.append('from_name', 'Samuel Girma Portfolio');
+    fd.append('source', source);
+    const res = await fetch(endpoint, {
+      method: 'POST',
+      headers: { Accept: 'application/json' },
+      body: fd
+    });
+    await assertContactResponseOk(res);
+    return;
+  }
+
   const res = await fetch(endpoint, {
     method: 'POST',
-    headers: isWeb3Forms
-      ? {
-          'Content-Type': 'application/json',
-          Accept: 'application/json'
-        }
-      : undefined,
-    body: JSON.stringify(
-      isWeb3Forms
-        ? {
-            access_key: accessKey || '',
-            name,
-            email,
-            message,
-            replyto: email,
-            subject: `Portfolio message from ${name}`,
-            from_name: 'Samuel Girma Portfolio',
-            source,
-            botcheck: ''
-          }
-        : {
-            name,
-            email,
-            message,
-            timestamp: new Date().toISOString(),
-            source
-          }
-    )
+    body: JSON.stringify({
+      name,
+      email,
+      message,
+      timestamp: new Date().toISOString(),
+      source
+    })
   });
   await assertContactResponseOk(res);
 }
@@ -543,7 +544,8 @@ export function createInChatComposer(options: {
       card.append(okTitle, okBody);
 
       onSent(`Message from ${name} (${email}) sent to Samuel.`);
-    } catch {
+    } catch (err) {
+      console.warn('[Portfolio Email]', err);
       submitBtn.disabled = false;
       nameIn.disabled = false;
       emailIn.disabled = false;
