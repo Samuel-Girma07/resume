@@ -105,17 +105,141 @@ const FIT = {
 interface LayerRef {
   obj: THREE.Object3D;
   baseY: number;
+  baseZ: number;
   offset: number;
   win: [number, number];
 }
 
+export type SeizureComponentId = 'shell' | 'mcu' | 'imu' | 'power' | 'siren' | 'strap';
+
+export interface SeizureAnchorPoint {
+  compId: SeizureComponentId;
+  x: number;
+  y: number;
+  visible: boolean;
+}
+
+const COMPONENT_IDS: readonly SeizureComponentId[] = ['shell', 'mcu', 'imu', 'power', 'siren', 'strap'];
+
+const COMPONENT_FOCUS: Record<
+  SeizureComponentId,
+  { exploded: boolean; layerIdx: number | null; yaw: number; pitch: number }
+> = {
+  shell: { exploded: true, layerIdx: 0, yaw: 0.16, pitch: 0.12 },
+  mcu: { exploded: true, layerIdx: 1, yaw: -0.34, pitch: 0.14 },
+  imu: { exploded: true, layerIdx: 2, yaw: 0.36, pitch: 0.18 },
+  power: { exploded: true, layerIdx: 3, yaw: 0.46, pitch: 0.2 },
+  siren: { exploded: true, layerIdx: 4, yaw: -0.38, pitch: 0.15 },
+  strap: { exploded: true, layerIdx: null, yaw: -0.6, pitch: 0.1 }
+};
+
 export interface ArmbandSceneHandle {
   dispose: () => void;
+  setExternalPause: (paused: boolean) => void;
+  setExploded: (exploded: boolean) => void;
+  focusComponent: (id: SeizureComponentId | null) => void;
+  resize: () => void;
+}
+
+export interface ArmbandSceneOptions {
+  ariaDescribedBy?: string;
+  onComponentClick?: (id: SeizureComponentId | null) => void;
+  onAnchorUpdate?: (anchor: SeizureAnchorPoint | null) => void;
+}
+
+interface ClonedMatState {
+  mat: THREE.MeshStandardMaterial;
+  baseColor: THREE.Color;
+  baseEmissive: THREE.Color;
+  baseEmissiveIntensity: number;
+  baseOpacity: number;
+  baseTransparent: boolean;
+  baseDepthWrite: boolean;
+  isLed: boolean;
+  isTopLed: boolean;
+  isLightCream: boolean;
+  isStrap: boolean;
+  hlBoost: number;
+  hlColor: THREE.Color;
+}
+
+const DIM_COLOR = new THREE.Color(0x9fb0a8);
+const HL_EMISSIVE_DEFAULT = new THREE.Color(0x9ed9c8);
+const HL_EMISSIVE_CREAM = new THREE.Color(0xf2faf6);
+const HL_EMISSIVE_STRAP = new THREE.Color(0x4ba88d);
+
+function tagComponentGroup(group: THREE.Object3D, compId: SeizureComponentId): void {
+  group.userData.seizureComp = compId;
+  group.traverse((child) => {
+    if ((child as THREE.Mesh).isMesh) {
+      child.userData.seizureComp = compId;
+    }
+  });
+}
+
+function createFocusBracket(target: THREE.Object3D): {
+  lines: THREE.LineSegments;
+  material: THREE.LineBasicMaterial;
+} {
+  target.updateMatrixWorld(true);
+  const box = new THREE.Box3().setFromObject(target);
+  const invParent = new THREE.Matrix4().copy(target.matrixWorld).invert();
+  box.applyMatrix4(invParent);
+
+  const pad = 0.085;
+  const minX = box.min.x - pad;
+  const maxX = box.max.x + pad;
+  const minY = box.min.y - pad;
+  const maxY = box.max.y + pad;
+  const minZ = box.min.z - pad;
+  const maxZ = box.max.z + pad;
+
+  const sizeX = maxX - minX;
+  const sizeY = maxY - minY;
+  const sizeZ = maxZ - minZ;
+  const armX = clamp(sizeX * 0.2, 0.14, 0.34);
+  const armY = clamp(sizeY * 0.36, 0.08, 0.24);
+  const armZ = clamp(sizeZ * 0.2, 0.14, 0.34);
+
+  const verts: number[] = [];
+  const pushSeg = (x1: number, y1: number, z1: number, x2: number, y2: number, z2: number) => {
+    verts.push(x1, y1, z1, x2, y2, z2);
+  };
+
+  for (const sx of [-1, 1] as const) {
+    const x = sx < 0 ? minX : maxX;
+    for (const sy of [-1, 1] as const) {
+      const y = sy < 0 ? minY : maxY;
+      for (const sz of [-1, 1] as const) {
+        const z = sz < 0 ? minZ : maxZ;
+        pushSeg(x, y, z, x - sx * armX, y, z);
+        pushSeg(x, y, z, x, y - sy * armY, z);
+        pushSeg(x, y, z, x, y, z - sz * armZ);
+      }
+    }
+  }
+
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(verts, 3));
+  const material = new THREE.LineBasicMaterial({
+    color: 0x0f766e,
+    transparent: true,
+    opacity: 0,
+    depthWrite: false,
+    toneMapped: false
+  });
+  const lines = new THREE.LineSegments(geo, material);
+  lines.userData.isHighlightHelper = true;
+  lines.raycast = () => {};
+  lines.visible = false;
+  target.add(lines);
+  return { lines, material };
 }
 
 export function mountSeizureArmband(
   root: HTMLElement,
-  onFallback?: () => void
+  onFallback?: () => void,
+  options?: ArmbandSceneOptions
 ): ArmbandSceneHandle {
   const canvasEl = root.querySelector<HTMLCanvasElement>('[data-seizure-canvas]');
   if (!canvasEl) throw new Error('Seizure 3D canvas missing');
@@ -223,13 +347,152 @@ export function mountSeizureArmband(
   mpu.position.copy(mpuBase);
   assembly.add(top.group, esp, mpu, battery, motor, bottom, strap);
 
+  tagComponentGroup(top.group, 'shell');
+  tagComponentGroup(bottom, 'shell');
+  tagComponentGroup(esp, 'mcu');
+  tagComponentGroup(mpu, 'imu');
+  tagComponentGroup(battery, 'power');
+  tagComponentGroup(motor, 'siren');
+  tagComponentGroup(strap, 'strap');
+
+  const compGroups: Record<SeizureComponentId, THREE.Object3D[]> = {
+    shell: [top.group, bottom],
+    mcu: [esp],
+    imu: [mpu],
+    power: [battery],
+    siren: [motor],
+    strap: [strap]
+  };
+  const hitRoots: THREE.Object3D[] = [top.group, esp, mpu, battery, motor, bottom, strap];
+
   const layers: LayerRef[] = [
-    { obj: top.group, baseY: 0, offset: 3.9, win: [0.0, 0.62] },
-    { obj: esp, baseY: 0, offset: 3.14, win: [0.08, 0.7] },
-    { obj: mpu, baseY: mpuBase.y, offset: 2.51, win: [0.16, 0.78] },
-    { obj: battery, baseY: 0, offset: 2.05, win: [0.24, 0.86] },
-    { obj: motor, baseY: 0, offset: 1.28, win: [0.32, 0.94] }
+    { obj: top.group, baseY: 0, baseZ: 0, offset: 3.9, win: [0.0, 0.62] },
+    { obj: esp, baseY: 0, baseZ: 0, offset: 3.14, win: [0.08, 0.7] },
+    { obj: mpu, baseY: mpuBase.y, baseZ: mpuBase.z, offset: 2.51, win: [0.16, 0.78] },
+    { obj: battery, baseY: 0, baseZ: 0, offset: 2.05, win: [0.24, 0.86] },
+    { obj: motor, baseY: 0, baseZ: 0, offset: 1.28, win: [0.32, 0.94] }
   ];
+
+  /* ----------------------- highlight & raycast state --------------------- */
+  const raycaster = new THREE.Raycaster();
+  const pointerNdc = new THREE.Vector2();
+  const anchorWorld = new THREE.Vector3();
+  const anchorCand = new THREE.Vector3();
+  const anchorProj = new THREE.Vector3();
+  const strapLocalAnchors = [
+    new THREE.Vector3(-2.58, -0.28, -0.35),
+    new THREE.Vector3(2.58, -0.28, -0.35),
+    new THREE.Vector3(0, -0.28, -1.53)
+  ];
+
+  let materialsIsolated = false;
+  const compMatStates: Record<SeizureComponentId, ClonedMatState[]> = {
+    shell: [],
+    mcu: [],
+    imu: [],
+    power: [],
+    siren: [],
+    strap: []
+  };
+  const compDim: Record<SeizureComponentId, number> = {
+    shell: 0,
+    mcu: 0,
+    imu: 0,
+    power: 0,
+    siren: 0,
+    strap: 0
+  };
+  const compHl: Record<SeizureComponentId, number> = {
+    shell: 0,
+    mcu: 0,
+    imu: 0,
+    power: 0,
+    siren: 0,
+    strap: 0
+  };
+  let bracketsReady = false;
+  const focusBrackets: Partial<
+    Record<SeizureComponentId, { lines: THREE.LineSegments; material: THREE.LineBasicMaterial }>
+  > = {};
+  let focusedComp: SeizureComponentId | null = null;
+  let focusedShellSub: 'top' | 'bottom' = 'top';
+  let pendingShellSub: 'top' | 'bottom' | null = null;
+  let lastAnchorWasNull = true;
+
+  function ensureComponentHighlightRig(): void {
+    if (!materialsIsolated) {
+      materialsIsolated = true;
+      const ledSet = new Set<THREE.Material>([
+        mats.ledRed,
+        mats.ledAmber,
+        mats.ledGreen,
+        mats.ledTinyRed,
+        mats.ledTinyGreen
+      ]);
+      const topLedSet = new Set<THREE.Material>([mats.ledRed, mats.ledAmber, mats.ledGreen]);
+
+      for (const compId of COMPONENT_IDS) {
+        const cloneMap = new Map<THREE.Material, THREE.Material>();
+        const cloneForComp = (src: THREE.Material): THREE.Material => {
+          const existing = cloneMap.get(src);
+          if (existing) return existing;
+          const cloned = src.clone();
+          cloneMap.set(src, cloned);
+
+          if (cloned instanceof THREE.MeshStandardMaterial) {
+            const isTopLed = topLedSet.has(src);
+            const isLed = ledSet.has(src);
+            if (isTopLed) {
+              for (const led of top.leds) {
+                if (led.material === src) led.material = cloned;
+              }
+            }
+            const isLightCream = src === mats.cream || src === mats.creamLight || src === mats.creamRecess;
+            const isStrap = src === mats.strap || src === mats.strapFold;
+            const isHole = src === mats.hole;
+            compMatStates[compId].push({
+              mat: cloned,
+              baseColor: cloned.color.clone(),
+              baseEmissive: cloned.emissive.clone(),
+              baseEmissiveIntensity: cloned.emissiveIntensity,
+              baseOpacity: cloned.opacity,
+              baseTransparent: cloned.transparent,
+              baseDepthWrite: cloned.depthWrite,
+              isLed,
+              isTopLed,
+              isLightCream,
+              isStrap,
+              hlBoost: isHole ? 0 : isLightCream ? 0.018 : isStrap ? 0.045 : 0.025,
+              hlColor: isStrap ? HL_EMISSIVE_STRAP : isLightCream ? HL_EMISSIVE_CREAM : HL_EMISSIVE_DEFAULT
+            });
+          }
+          return cloned;
+        };
+
+        for (const grp of compGroups[compId]) {
+          grp.traverse((obj) => {
+            if (obj.userData.isHighlightHelper) return;
+            const mesh = obj as THREE.Mesh;
+            if (!mesh.isMesh || !mesh.material) return;
+            if (Array.isArray(mesh.material)) {
+              mesh.material = mesh.material.map((m) => cloneForComp(m));
+            } else {
+              mesh.material = cloneForComp(mesh.material);
+            }
+          });
+        }
+      }
+    }
+
+    if (!bracketsReady) {
+      bracketsReady = true;
+      focusBrackets.shell = createFocusBracket(top.group);
+      focusBrackets.mcu = createFocusBracket(esp);
+      focusBrackets.imu = createFocusBracket(mpu);
+      focusBrackets.power = createFocusBracket(battery);
+      focusBrackets.siren = createFocusBracket(motor);
+    }
+  }
 
   /* ------------------------------ state ---------------------------------- */
   let disposed = false;
@@ -254,12 +517,19 @@ export function mountSeizureArmband(
   let userYaw = 0;
   let userPitch = 0;
 
+  let focusLayerIdx: number | null = null;
+  const focusSlides = [0, 0, 0, 0, 0];
+  let targetCamYaw: number | null = null;
+  let targetCamPitch: number | null = null;
+
   let visible = true;
   let inViewport = true;
   let scrollPaused = false;
+  let externalPaused = false;
 
   let activePointer: number | null = null;
   let dragging = false;
+  let maxMove = 0;
   let downX = 0;
   let downY = 0;
   let lastX = 0;
@@ -293,36 +563,242 @@ export function mountSeizureArmband(
     }
   }
 
-  function toggleExplode(): void {
+  function setExplodedState(exploded: boolean): void {
     if (disposed) return;
     if (!manualMode) {
       manualMode = true;
       manualYaw = spinFrozen ? frozenYaw : wrapAngle(autoYaw(autoClock));
       manualP = pNow;
-      manualTarget = pNow < 0.5 ? 1 : 0;
-    } else {
-      manualTarget = manualTarget === 1 ? 0 : 1;
     }
-    manualSpeed = 1 / (1.0 + 0.32 * Math.abs(manualTarget - manualP));
+    manualTarget = exploded ? 1 : 0;
+    manualSpeed = 1 / (0.58 + 0.18 * Math.abs(manualTarget - manualP));
     syncHud();
+    schedule();
+  }
+
+  function toggleExplode(): void {
+    if (disposed) return;
+    if (focusedComp !== null) {
+      focusComponentState(null);
+      options?.onComponentClick?.(null);
+    }
+    focusLayerIdx = null;
+    targetCamYaw = null;
+    targetCamPitch = null;
+    setExplodedState(!isExplodedState());
+  }
+
+  function focusComponentState(id: SeizureComponentId | null): void {
+    if (disposed) return;
+    if (!id) {
+      focusedComp = null;
+      pendingShellSub = null;
+      focusLayerIdx = null;
+      targetCamYaw = null;
+      targetCamPitch = null;
+      if (!lastAnchorWasNull) {
+        lastAnchorWasNull = true;
+        options?.onAnchorUpdate?.(null);
+      }
+      schedule();
+      return;
+    }
+    ensureComponentHighlightRig();
+    focusedComp = id;
+    if (id === 'shell') {
+      focusedShellSub = pendingShellSub ?? 'top';
+      pendingShellSub = null;
+    } else {
+      pendingShellSub = null;
+    }
+    const cfg = COMPONENT_FOCUS[id];
+    setExplodedState(cfg.exploded);
+    focusLayerIdx = cfg.layerIdx;
+    targetCamYaw = cfg.yaw;
+    targetCamPitch = cfg.pitch;
+    schedule();
+  }
+
+  function applyHighlightMaterials(dt: number): void {
+    if (!materialsIsolated) return;
+    const k = Math.min(1, dt * 10);
+    for (const compId of COMPONENT_IDS) {
+      const targetHl = focusedComp === compId ? 1 : 0;
+      const targetDim = focusedComp !== null && focusedComp !== compId ? 1 : 0;
+      compHl[compId] += (targetHl - compHl[compId]) * k;
+      compDim[compId] += (targetDim - compDim[compId]) * k;
+      if (Math.abs(targetHl - compHl[compId]) < 0.002) compHl[compId] = targetHl;
+      if (Math.abs(targetDim - compDim[compId]) < 0.002) compDim[compId] = targetDim;
+
+      const h = compHl[compId];
+      const d = compDim[compId];
+      const states = compMatStates[compId];
+
+      for (const st of states) {
+        const mat = st.mat;
+        if (d > 0.004) {
+          mat.transparent = true;
+          mat.depthWrite = false;
+          // Keep dimmed layers as crisp, low-opacity architectural ghosts so front layers NEVER wash out the selected part
+          const dimDrop = st.isLightCream ? 0.86 : st.isStrap ? 0.82 : 0.78;
+          mat.opacity = st.baseOpacity * (1 - dimDrop * d);
+          mat.color.copy(st.baseColor).lerp(DIM_COLOR, 0.16 * d);
+          if (st.isLed) {
+            if (!st.isTopLed) {
+              mat.emissiveIntensity = st.baseEmissiveIntensity * (1 - 0.85 * d);
+            }
+          } else {
+            mat.emissive.copy(st.baseEmissive);
+            mat.emissiveIntensity = st.baseEmissiveIntensity * (1 - 0.8 * d);
+          }
+        } else if (h > 0.004) {
+          mat.transparent = st.baseTransparent;
+          mat.depthWrite = st.baseDepthWrite;
+          mat.opacity = st.baseOpacity;
+          mat.color.copy(st.baseColor);
+          if (!st.isLed) {
+            mat.emissive.copy(st.baseEmissive).lerp(st.hlColor, h);
+            mat.emissiveIntensity = st.baseEmissiveIntensity + st.hlBoost * h;
+          } else if (!st.isTopLed) {
+            mat.emissiveIntensity = st.baseEmissiveIntensity * (1 + 0.25 * h);
+          }
+        } else {
+          mat.transparent = st.baseTransparent;
+          mat.depthWrite = st.baseDepthWrite;
+          mat.opacity = st.baseOpacity;
+          mat.color.copy(st.baseColor);
+          mat.emissive.copy(st.baseEmissive);
+          if (!st.isTopLed) mat.emissiveIntensity = st.baseEmissiveIntensity;
+        }
+      }
+
+      const bracket = focusBrackets[compId];
+      if (bracket) {
+        const op = h * 0.85;
+        bracket.material.opacity = op;
+        bracket.lines.visible = op > 0.01;
+      }
+    }
+  }
+
+  function computeAnchorWorld(compId: SeizureComponentId): void {
+    switch (compId) {
+      case 'mcu':
+        anchorWorld.set(0, 0.09, 0).applyMatrix4(esp.matrixWorld);
+        break;
+      case 'imu':
+        anchorWorld.set(0, 0.03, 0).applyMatrix4(mpu.matrixWorld);
+        break;
+      case 'power':
+        anchorWorld.set(-0.15, -0.17, 0.02).applyMatrix4(battery.matrixWorld);
+        break;
+      case 'siren':
+        anchorWorld.set(-0.52, -0.24, 0).applyMatrix4(motor.matrixWorld);
+        break;
+      case 'shell':
+        if (focusedShellSub === 'bottom') {
+          anchorWorld.set(0, -0.22, 1.38).applyMatrix4(bottom.matrixWorld);
+        } else {
+          anchorWorld.set(0, 0.46, 0).applyMatrix4(top.group.matrixWorld);
+        }
+        break;
+      case 'strap': {
+        let bestDist = Infinity;
+        for (const pt of strapLocalAnchors) {
+          anchorCand.copy(pt).applyMatrix4(strap.matrixWorld);
+          const dist = anchorCand.distanceToSquared(camera.position);
+          if (dist < bestDist) {
+            bestDist = dist;
+            anchorWorld.copy(anchorCand);
+          }
+        }
+        break;
+      }
+    }
+  }
+
+  function emitAnchor(): void {
+    if (!options?.onAnchorUpdate) return;
+    if (focusedComp === null) {
+      if (!lastAnchorWasNull) {
+        lastAnchorWasNull = true;
+        options.onAnchorUpdate(null);
+      }
+      return;
+    }
+    const w = root.clientWidth;
+    const h = root.clientHeight;
+    if (w < 2 || h < 2) return;
+    scene.updateMatrixWorld(true);
+    camera.updateMatrixWorld(true);
+    computeAnchorWorld(focusedComp);
+    anchorProj.copy(anchorWorld).project(camera);
+    const x = (anchorProj.x * 0.5 + 0.5) * w;
+    const y = (-anchorProj.y * 0.5 + 0.5) * h;
+    const visible =
+      anchorProj.z >= -1 &&
+      anchorProj.z <= 1 &&
+      x >= -24 &&
+      x <= w + 24 &&
+      y >= -24 &&
+      y <= h + 24;
+    lastAnchorWasNull = false;
+    options.onAnchorUpdate({ compId: focusedComp, x, y, visible });
+  }
+
+  function hitTestComponent(
+    clientX: number,
+    clientY: number
+  ): { compId: SeizureComponentId; shellSub: 'top' | 'bottom' } | null {
+    const rect = canvas.getBoundingClientRect();
+    if (rect.width < 2 || rect.height < 2) return null;
+    pointerNdc.x = ((clientX - rect.left) / rect.width) * 2 - 1;
+    pointerNdc.y = -((clientY - rect.top) / rect.height) * 2 + 1;
+    raycaster.setFromCamera(pointerNdc, camera);
+    const hits = raycaster.intersectObjects(hitRoots, true);
+    let fallbackHit: { compId: SeizureComponentId; shellSub: 'top' | 'bottom' } | null = null;
+    for (const hit of hits) {
+      const compId = hit.object.userData?.seizureComp as SeizureComponentId | undefined;
+      if (!compId) continue;
+      let shellSub: 'top' | 'bottom' = 'top';
+      if (compId === 'shell') {
+        let cur: THREE.Object3D | null = hit.object;
+        while (cur) {
+          if (cur === bottom) {
+            shellSub = 'bottom';
+            break;
+          }
+          cur = cur.parent;
+        }
+      }
+      // If a component is currently highlighted, prefer clicking through ghosted layers straight onto it
+      if (focusedComp !== null && compId === focusedComp) {
+        return { compId, shellSub };
+      }
+      if (!fallbackHit) fallbackHit = { compId, shellSub };
+    }
+    return fallbackHit;
   }
 
   function applyExplode(p: number): void {
-    layers.forEach((layer) => {
+    const explodedFactor = clamp01((p - 0.55) / 0.45);
+    layers.forEach((layer, idx) => {
       const [a, b] = layer.win;
       const u = clamp01((p - a) / (b - a));
       const e = easeInOutCubic(u);
       layer.obj.position.y = layer.baseY + layer.offset * e;
+      layer.obj.position.z = layer.baseZ + 0.54 * focusSlides[idx] * explodedFactor;
     });
   }
 
   function updateLeds(dt: number): void {
     elapsed += dt;
+    const shellDim = compDim.shell;
     top.leds.forEach((led, i) => {
       const wave = 0.5 + 0.5 * Math.sin(elapsed * 1.9 - i * 0.55);
       const pulse = 0.86 + 0.24 * wave;
-      led.material.emissiveIntensity = led.baseIntensity * (0.9 + 0.2 * wave);
-      led.glow.opacity = clamp01(led.baseGlow * pulse);
+      led.material.emissiveIntensity = led.baseIntensity * (0.9 + 0.2 * wave) * (1 - 0.78 * shellDim);
+      led.glow.opacity = clamp01(led.baseGlow * pulse * (1 - 0.88 * shellDim));
     });
   }
 
@@ -336,7 +812,7 @@ export function mountSeizureArmband(
     const targetY = fitA.targetY + (fitE.targetY - fitA.targetY) * camEase;
     const halfTan = Math.tan((FOV_DEG * Math.PI) / 360);
     const rH = needH / (2 * halfTan);
-    const rW = needW / (2 * halfTan * Math.max(0.75, aspect));
+    const rW = needW / (2 * halfTan * Math.max(0.35, aspect));
     const radius = Math.max(rH, rW);
     const el = clamp(BASE_EL + camEase * 0.015 + userPitch, 0.14, 1.06);
     camTarget.set(0, targetY, 0);
@@ -377,7 +853,28 @@ export function mountSeizureArmband(
 
     if (!manualMode && isExplodedState() !== lastExplodedHud) syncHud();
 
+    const kSlide = Math.min(1, dt * 8);
+    for (let i = 0; i < focusSlides.length; i++) {
+      const target = focusLayerIdx === i ? 1 : 0;
+      focusSlides[i] += (target - focusSlides[i]) * kSlide;
+    }
+
+    if (targetCamYaw !== null && !dragging) {
+      const k = Math.min(1, dt * 6.5);
+      const dyaw = wrapAngle(targetCamYaw - (manualYaw + userYaw));
+      manualYaw += dyaw * k;
+      const dpitch = (targetCamPitch ?? 0) - userPitch;
+      userPitch += dpitch * k;
+      if (Math.abs(dyaw) < 0.004 && Math.abs(dpitch) < 0.004) {
+        manualYaw = targetCamYaw - userYaw;
+        userPitch = targetCamPitch ?? 0;
+        targetCamYaw = null;
+        targetCamPitch = null;
+      }
+    }
+
     applyExplode(pNow);
+    applyHighlightMaterials(dt);
     updateLeds(dt);
 
     let yaw: number;
@@ -404,12 +901,13 @@ export function mountSeizureArmband(
     lastFrameNow = now;
     update(dt);
     renderer.render(scene, camera);
+    emitAnchor();
     schedule();
   }
 
   function schedule(): void {
     if (disposed || raf) return;
-    if (!visible || !inViewport || scrollPaused) return;
+    if (!visible || !inViewport || scrollPaused || externalPaused) return;
     raf = requestAnimationFrame(frame);
   }
 
@@ -427,21 +925,36 @@ export function mountSeizureArmband(
     if (e.pointerType === 'mouse' && e.button !== 0) return;
     activePointer = e.pointerId;
     dragging = false;
+    maxMove = 0;
+    root.dataset.pointerActive = 'true';
     downX = lastX = e.clientX;
     downY = lastY = e.clientY;
     downAt = performance.now();
   }
 
   function onPointerMove(e: PointerEvent): void {
+    if (activePointer === null) {
+      if (e.pointerType !== 'touch' && options?.onComponentClick) {
+        if (isExplodedState() && pNow >= 0.45) {
+          canvas.style.cursor = hitTestComponent(e.clientX, e.clientY) ? 'pointer' : '';
+        } else {
+          canvas.style.cursor = '';
+        }
+      }
+      return;
+    }
     if (activePointer !== e.pointerId) return;
     const dx = e.clientX - lastX;
     const dy = e.clientY - lastY;
+    const dist = Math.hypot(e.clientX - downX, e.clientY - downY);
+    if (dist > maxMove) maxMove = dist;
     if (!dragging) {
-      const totalDx = e.clientX - downX;
-      const totalDy = e.clientY - downY;
-      if (Math.hypot(totalDx, totalDy) < 7) return;
+      if (dist < 6) return;
       dragging = true;
+      canvas.style.cursor = '';
       root.dataset.dragging = 'true';
+      targetCamYaw = null;
+      targetCamPitch = null;
       if (!manualMode && !spinFrozen) {
         spinFrozen = true;
         frozenYaw = wrapAngle(autoYaw(autoClock));
@@ -462,10 +975,24 @@ export function mountSeizureArmband(
   function onPointerUp(e: PointerEvent): void {
     if (activePointer !== e.pointerId) return;
     const wasDragging = dragging;
+    const moved = maxMove;
     activePointer = null;
     dragging = false;
     root.dataset.dragging = 'false';
-    if (!wasDragging && performance.now() - downAt < 700) {
+    root.dataset.pointerActive = 'false';
+    if (!wasDragging && moved < 6 && performance.now() - downAt < 700) {
+      if (options?.onComponentClick && (isExplodedState() || pNow >= 0.45)) {
+        const hit = hitTestComponent(e.clientX, e.clientY);
+        if (hit) {
+          if (hit.compId === 'shell') pendingShellSub = hit.shellSub;
+          options.onComponentClick(hit.compId);
+          return;
+        }
+        if (focusedComp !== null) {
+          options.onComponentClick(null);
+          return;
+        }
+      }
       toggleExplode();
     }
   }
@@ -475,12 +1002,18 @@ export function mountSeizureArmband(
     activePointer = null;
     dragging = false;
     root.dataset.dragging = 'false';
+    root.dataset.pointerActive = 'false';
+  }
+
+  function onPointerLeave(): void {
+    if (activePointer === null) canvas.style.cursor = '';
   }
 
   canvas.addEventListener('pointerdown', onPointerDown, { signal: sig });
   canvas.addEventListener('pointermove', onPointerMove, { signal: sig, passive: false });
   canvas.addEventListener('pointerup', onPointerUp, { signal: sig });
   canvas.addEventListener('pointercancel', onPointerCancel, { signal: sig });
+  canvas.addEventListener('pointerleave', onPointerLeave, { signal: sig });
   canvas.addEventListener('dragstart', (e) => e.preventDefault(), { signal: sig });
 
   toggleBtn?.addEventListener(
@@ -520,6 +1053,10 @@ export function mountSeizureArmband(
   /* ------------------------------ observers ------------------------------ */
   const resizeObserver = new ResizeObserver(() => {
     resize();
+    if (!disposed && !externalPaused && !scrollPaused && visible && inViewport) {
+      renderer.render(scene, camera);
+      emitAnchor();
+    }
   });
   resizeObserver.observe(root);
 
@@ -624,6 +1161,7 @@ export function mountSeizureArmband(
   // Initial frame (assembled, front 3/4) before revealing the canvas.
   root.dataset.mode = 'fallback';
   root.dataset.dragging = 'false';
+  root.dataset.pointerActive = 'false';
   spinFrozen = false;
   autoClock = 0;
   resize();
@@ -632,14 +1170,33 @@ export function mountSeizureArmband(
   renderer.render(scene, camera);
   root.dataset.mode = '3d';
   root.tabIndex = 0;
-  root.setAttribute('aria-describedby', 'seizure-3d-help');
+  root.setAttribute('aria-describedby', options?.ariaDescribedBy ?? 'seizure-3d-help');
   schedule();
 
   return {
+    setExternalPause: (paused: boolean) => {
+      if (disposed || externalPaused === paused) return;
+      externalPaused = paused;
+      if (externalPaused) pause();
+      else schedule();
+    },
+    setExploded: (exploded: boolean) => {
+      setExplodedState(exploded);
+    },
+    focusComponent: (id: SeizureComponentId | null) => {
+      focusComponentState(id);
+    },
+    resize: () => {
+      if (disposed) return;
+      resize();
+      renderer.render(scene, camera);
+      emitAnchor();
+    },
     dispose: () => {
       teardown();
       root.dataset.mode = 'fallback';
       root.dataset.dragging = 'false';
+      root.dataset.pointerActive = 'false';
       root.removeAttribute('aria-describedby');
       root.removeAttribute('tabindex');
     }

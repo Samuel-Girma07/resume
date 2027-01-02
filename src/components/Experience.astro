@@ -63,16 +63,9 @@ import profile from '../data/profile.json';
               )}
 
               {job.badge && job.badge.tone === 'ongoing' && (
-                <span
-                  class="inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-[11px] font-medium leading-none"
-                  style="background-color: var(--ongoing-bg); color: var(--ongoing-fg);"
-                >
-                  <span
-                    class="size-1.5 rounded-full"
-                    style="background-color: var(--ongoing-dot);"
-                    aria-hidden="true"
-                  />
-                  {job.badge.label}
+                <span class="badge-status badge-ongoing">
+                  <span class="badge-dot" aria-hidden="true" />
+                  <span>{job.badge.label}</span>
                 </span>
               )}
 

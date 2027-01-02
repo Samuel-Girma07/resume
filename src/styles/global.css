@@ -501,8 +501,299 @@
 }
 
 /* ==========================================================================
-   ALX CERTIFICATE VIEWER — accessible native <dialog>
+   PRECISION DARK-METALLIC BADGES (#2 Experience Ongoing, #5 NDA, #6 Seizure)
+   - Quiet graphite-obsidian elevation + crisp specular hairline top edge
+   - Distinct semantics: brushed amber live indicator (Ongoing), clinical sage-teal
+     live indicator (Seizure R&D), and lock-glyph titanium pill (NDA · Production)
    ========================================================================== */
+.badge-status {
+  position: relative;
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 9px 4px 8px;
+  border-radius: 999px;
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 500;
+  line-height: 1;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+  user-select: none;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.11),
+    0 1px 2px rgba(0, 0, 0, 0.48);
+  transition: border-color 180ms ease, background-color 180ms ease;
+}
+
+.badge-ongoing {
+  background: linear-gradient(180deg, #1d1a14 0%, #12100c 100%);
+  border: 1px solid rgba(245, 185, 66, 0.28);
+  color: #f3d58d;
+}
+.badge-ongoing .badge-dot {
+  position: relative;
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  border-radius: 999px;
+  background-color: #f5b942;
+  box-shadow: 0 0 0 2.5px rgba(245, 185, 66, 0.2);
+}
+
+.badge-ongoing-rd {
+  background: linear-gradient(180deg, #131c19 0%, #0b110f 100%);
+  border: 1px solid rgba(52, 211, 153, 0.28);
+  color: #c8f3e3;
+}
+.badge-ongoing-rd .badge-dot {
+  position: relative;
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  border-radius: 999px;
+  background-color: #34d399;
+  box-shadow: 0 0 0 2.5px rgba(52, 211, 153, 0.2);
+}
+
+@keyframes badgeLiveBreath {
+  0%, 100% {
+    box-shadow: 0 0 0 2px rgba(245, 185, 66, 0.18);
+  }
+  50% {
+    box-shadow: 0 0 0 3.5px rgba(245, 185, 66, 0.32);
+  }
+}
+@keyframes badgeLiveBreathRd {
+  0%, 100% {
+    box-shadow: 0 0 0 2px rgba(52, 211, 153, 0.18);
+  }
+  50% {
+    box-shadow: 0 0 0 3.5px rgba(52, 211, 153, 0.32);
+  }
+}
+.badge-ongoing .badge-dot {
+  animation: badgeLiveBreath 2.8s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+}
+.badge-ongoing-rd .badge-dot {
+  animation: badgeLiveBreathRd 2.8s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+}
+
+.badge-nda {
+  gap: 5px;
+  padding: 4px 9px 4px 7.5px;
+  background: linear-gradient(180deg, #1b1b1e 0%, #111114 100%);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  color: #e4e4e7;
+}
+.badge-nda .badge-lock {
+  width: 10.5px;
+  height: 10.5px;
+  flex-shrink: 0;
+  color: #e5b869;
+}
+.badge-nda .badge-sep {
+  color: rgba(255, 255, 255, 0.34);
+}
+.badge-nda .badge-sub {
+  color: #a6a6ad;
+}
+
+/* ==========================================================================
+   macOS DOCK SCALE / GLIDE MODAL WINDOWS (AI Spotlight, CV, Seizure 3D)
+   - 100% GPU compositor-thread transform + opacity ONLY (zero clip-path!)
+   - Intact rounded window scales & glides out of/into the exact trigger vector
+   - Smoothly mid-flight interruptible via Web Animations API in src/scripts/genie.ts
+   - Backdrop blur stays light on ::before only (no blur-radius anim, no idle will-change)
+   ========================================================================== */
+.modal-backdrop-smooth {
+  background: transparent;
+  visibility: hidden;
+  pointer-events: none;
+  contain: layout style;
+}
+.modal-backdrop-smooth::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  background: rgba(3, 4, 6, 0.64);
+  -webkit-backdrop-filter: blur(8px);
+  backdrop-filter: blur(8px);
+  opacity: 0;
+  pointer-events: none;
+  z-index: 0;
+  contain: layout paint style;
+  transition: opacity var(--genie-backdrop-ms, 220ms) cubic-bezier(0.22, 1, 0.36, 1);
+}
+.modal-backdrop-smooth > * {
+  position: relative;
+  z-index: 1;
+}
+.modal-backdrop-smooth[data-anim="opening"],
+.modal-backdrop-smooth[data-anim="open"] {
+  visibility: visible;
+  pointer-events: auto;
+}
+.modal-backdrop-smooth[data-anim="opening"]::before,
+.modal-backdrop-smooth[data-anim="open"]::before {
+  opacity: 1;
+}
+.modal-backdrop-smooth[data-anim="closing"] {
+  visibility: visible;
+  pointer-events: none;
+}
+.modal-backdrop-smooth[data-anim="closing"]::before {
+  opacity: 0;
+  transition: opacity var(--genie-backdrop-ms, 200ms) cubic-bezier(0.4, 0, 0.2, 1);
+}
+.modal-backdrop-smooth[data-anim="opening"]::before,
+.modal-backdrop-smooth[data-anim="closing"]::before {
+  will-change: opacity;
+}
+.modal-backdrop-smooth[data-anim="closed"] {
+  visibility: hidden;
+  pointer-events: none;
+}
+.modal-backdrop-smooth[data-anim="closed"]::before {
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+
+.modal-shell-smooth {
+  transform-origin: center center;
+  contain: layout style;
+  isolation: isolate;
+}
+.modal-backdrop-smooth[data-anim="opening"] .modal-shell-smooth,
+.modal-backdrop-smooth[data-anim="closing"] .modal-shell-smooth {
+  will-change: transform, opacity;
+}
+
+/* Resting closed / open shell states (active flight driven by WAAPI in genie.ts) */
+.modal-backdrop-smooth[data-anim="closed"] .mac-app-window,
+.modal-backdrop-smooth[data-anim="closed"] .mac-window-shell {
+  opacity: 0;
+  transform: translate3d(var(--genie-tx, 0px), var(--genie-ty, 100px), 0) scale(var(--genie-scale, 0.12));
+}
+.modal-backdrop-smooth[data-anim="open"] .mac-app-window,
+.modal-backdrop-smooth[data-anim="open"] .mac-window-shell {
+  opacity: 1;
+  transform: none;
+}
+
+/* macOS Window Sheet Unfurl for Inline Direct Email Composer inside AI Chat */
+@keyframes macSheetOpen {
+  from {
+    opacity: 0;
+    transform: translate3d(0, -10px, 0) scale(0.92);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+.mac-sheet-in {
+  transform-origin: top center;
+  animation: macSheetOpen 260ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+/* Seizure Interactive Phase Panel Cross-Fade */
+@keyframes seizurePaneIn {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 6px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+.seizure-pane-in {
+  animation: seizurePaneIn 220ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.modal-scroll {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(255, 255, 255, 0.18) transparent;
+}
+.cv-sheet-scroll {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(17, 24, 39, 0.25) #ffffff;
+}
+
+/* Blurred Hover Spotlight vs Full Chat Palette modes */
+#palette-backdrop[data-mode="spotlight"] {
+  align-items: flex-start;
+  padding-top: min(19vh, 148px);
+}
+#palette-backdrop[data-mode="spotlight"]:not([data-anim="closed"])::before {
+  background: rgba(3, 4, 6, 0.58);
+  -webkit-backdrop-filter: blur(8px);
+  backdrop-filter: blur(8px);
+}
+#palette-backdrop[data-mode="spotlight"] #palette-dialog {
+  max-width: 560px;
+  border-radius: 14px;
+  border-color: rgba(255, 255, 255, 0.16);
+  box-shadow:
+    0 28px 80px rgba(0, 0, 0, 0.78),
+    inset 0 1px 0 rgba(255, 255, 255, 0.08);
+}
+#palette-backdrop[data-mode="spotlight"] #palette-header,
+#palette-backdrop[data-mode="spotlight"] #palette-messages {
+  display: none;
+}
+#palette-backdrop[data-mode="spotlight"] #palette-form {
+  border-top: 0;
+  padding: 12px;
+}
+
+/* Subtle top-right inspect trigger on Seizure 3D card (touch & keyboard cue) */
+.seizure-expand-btn {
+  position: absolute;
+  top: 8px;
+  right: 10px;
+  z-index: 3;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 8px;
+  border-radius: 999px;
+  font-family: var(--font-mono);
+  font-size: 9px;
+  font-weight: 600;
+  line-height: 1;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #0f2e2a;
+  background: rgba(255, 255, 255, 0.76);
+  border: 1px solid rgba(15, 46, 42, 0.16);
+  -webkit-backdrop-filter: blur(4px);
+  backdrop-filter: blur(4px);
+  cursor: pointer;
+  opacity: 0.78;
+  transition: opacity 180ms ease, background-color 180ms ease, border-color 180ms ease, transform 180ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+.seizure-stage:hover .seizure-expand-btn,
+.seizure-expand-btn:focus-visible {
+  opacity: 1;
+  background: #ffffff;
+  border-color: rgba(15, 46, 42, 0.3);
+}
+.seizure-expand-btn:active {
+  transform: translateY(1px);
+}
+@media (pointer: coarse) {
+  .seizure-expand-btn {
+    opacity: 1;
+    min-height: 32px;
+    padding: 0 10px;
+    font-size: 9.5px;
+  }
+}
+
+/* ALX CERTIFICATE VIEWER — accessible native <dialog> */
 .certificate-dialog {
   width: min(920px, calc(100vw - 1.25rem));
   max-width: none;
@@ -1453,10 +1744,20 @@ html[data-perf="low"] .beam-bloom {
 html[data-perf="low"] .ticket-stub {
   filter: none;
 }
-html[data-perf="low"] #palette-backdrop,
-html[data-perf="low"] #drawer-backdrop {
-  backdrop-filter: none;
+html[data-perf="low"] #drawer-backdrop,
+html[data-perf="low"] .modal-backdrop-smooth:not(#palette-backdrop)::before {
   -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  background: rgba(3, 4, 6, 0.88);
+}
+html[data-perf="low"] #palette-backdrop:not([data-anim="closed"])::before {
+  -webkit-backdrop-filter: blur(6px);
+  backdrop-filter: blur(6px);
+  background: rgba(3, 4, 6, 0.76);
+}
+html[data-perf="low"] .modal-backdrop-smooth::before,
+html[data-perf="low"] .modal-backdrop-smooth[data-anim="closing"]::before {
+  transition-duration: 150ms;
 }
 html[data-perf="low"] .certificate-dialog::backdrop {
   backdrop-filter: none;
@@ -1548,9 +1849,28 @@ html[data-perf="low"] .zz-surface::after {
   }
   .beam-wrap[data-active="true"],
   .beam-wrap[data-active="true"]::after,
-  .send-spinner {
+  .send-spinner,
+  .badge-ongoing .badge-dot,
+  .badge-ongoing-rd .badge-dot,
+  .mac-sheet-in,
+  .seizure-pane-in {
     animation: none;
   }
+  .modal-backdrop-smooth::before,
+  .modal-backdrop-smooth[data-anim="closing"]::before {
+    transition-duration: 0.01ms !important;
+  }
+  .modal-shell-smooth,
+  .mac-app-window,
+  .mac-window-shell {
+    will-change: auto !important;
+  }
+  .modal-backdrop-smooth,
+  .modal-backdrop-smooth::before,
+  .modal-shell-smooth,
+  .mac-app-window,
+  .mac-window-shell,
+  .seizure-expand-btn,
   .exp-accordion,
   .project-frame,
   .ticket-stub,
@@ -1578,5 +1898,44 @@ html[data-perf="low"] .zz-surface::after {
   body {
     background: #ffffff !important;
     color: #0a0a0a !important;
+  }
+  html[data-print-cv="true"] #page-shell,
+  html[data-print-cv="true"] #drawer-backdrop,
+  html[data-print-cv="true"] #seizure-modal-backdrop,
+  html[data-print-cv="true"] #palette-backdrop,
+  html[data-print-cv="true"] #launch-toast,
+  html[data-print-cv="true"] #social-popover {
+    display: none !important;
+  }
+  html[data-print-cv="true"] #cv-modal-backdrop::before {
+    display: none !important;
+  }
+  html[data-print-cv="true"] #cv-modal-backdrop {
+    position: static !important;
+    display: block !important;
+    opacity: 1 !important;
+    visibility: visible !important;
+    padding: 0 !important;
+    background: #ffffff !important;
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+  }
+  html[data-print-cv="true"] #cv-modal-dialog {
+    position: static !important;
+    display: block !important;
+    opacity: 1 !important;
+    transform: none !important;
+    max-width: none !important;
+    width: auto !important;
+    height: auto !important;
+    border: 0 !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+    background: #ffffff !important;
+    overflow: visible !important;
+  }
+  html[data-print-cv="true"] #cv-modal-scroll {
+    overflow: visible !important;
+    height: auto !important;
   }
 }

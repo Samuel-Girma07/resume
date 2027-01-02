@@ -75,7 +75,6 @@
       "role": "Independent Frontend & Web Developer",
       "location": "Addis Ababa, Ethiopia",
       "period": "2023 - Present",
-      "badge": { "label": "Self-Employed", "tone": "neutral" },
       "defaultOpen": false,
       "bullets": [
         "Designed, built, and deployed 3 client websites end-to-end—covering discovery, Figma UI prototyping, responsive frontend implementation, performance optimization, and production launch."
@@ -130,7 +129,7 @@
       "orgLogo": "/logos/vintage-icon.png",
       "orgName": "Vintage Technologies PLC",
       "ticket": { "label": "NDA · QA", "value": "QA '26" },
-      "description": "Executed confidential end-to-end manual QA across the Quick Delivery logistics suite ahead of production launch: Admin Dashboard (Field Operations, live & quick orders, trips, riders, businesses, emergency alerts, public tracking & joint MFA/RBAC checks), Business Portal (auth, onboarding, menu management, live orders, order history & notifications), and Customer & Driver mobile apps (auth/OTP, ordering & checkout, courier dispatch, verification, earnings, SOS & edge-case checks). Internal test plans, scripts, and defect logs remain private under NDA.",
+      "description": "Ran confidential pre-release manual QA across the Quick Delivery suite—covering Admin Field Operations, MFA/RBAC, Business Portal ordering, and Customer & Driver mobile apps. Test plans and defect logs remain private under NDA.",
       "tags": ["Manual & Functional QA", "MFA & RBAC", "Web & Mobile Flows", "Pre-Release Sign-Off"],
       "previewType": "qa-ledger",
       "links": [
@@ -164,8 +163,8 @@
       "tagline": "5-role LMS with Recharts analytics, AES-128 HLS video, and 4-way RBAC diff with Redis invalidation.",
       "description": "Production multi-role Learning Management System at Vintage Technologies PLC. Delivered frontend workflows across 5 user roles, Recharts analytics, Socket.IO notifications, protected HLS video & PDF views, plus NestJS/PostgreSQL/TypeORM/Redis versioned account-level permission overrides.",
       "stack": ["Next.js", "TypeScript", "NestJS 10", "PostgreSQL", "TypeORM", "Redis", "Socket.IO", "Recharts"],
-      "previewType": "emebet-ui",
-      "images": [],
+      "previewType": "screenshots",
+      "images": ["/projects/emebet-academy.webp"],
       "liveUrl": null,
       "githubUrl": null
     },

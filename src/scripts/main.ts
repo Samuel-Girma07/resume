@@ -3,6 +3,18 @@ import { initFlickeringGrids, initHalftoneFields } from './canvases';
 import { initSocialPopover } from './popover';
 import { initSkillsTracer } from './skills';
 import { initCredentialDialog } from './credential';
+import { initSeizureModal } from './seizure-modal';
+import { initCvModal } from './cv-modal';
+import { createGenieAnimator } from './genie';
+import {
+  assertContactResponseOk,
+  buildLocalFallbackReply,
+  createInChatComposer,
+  detectUserMessageIntent,
+  mergeDrafts,
+  parseAssistantAction,
+  type ComposeDraft
+} from './ai-concierge';
 import { initScrollZigZag } from './zigzag';
 import { initScrollAnimations } from './scroll-animations';
 import { initLiveGitHubActivity } from './github-live';
@@ -360,10 +372,8 @@ function initProjectDrawers() {
   const openDrawer = (which: string, trigger?: HTMLElement | null) => {
     window.dispatchEvent(new CustomEvent('portfolio:close-popover'));
     const paletteBackdrop = document.getElementById('palette-backdrop');
-    openedFromPalette = Boolean(paletteBackdrop && !paletteBackdrop.hidden);
-    if (openedFromPalette && paletteBackdrop) {
-      paletteBackdrop.hidden = true;
-    }
+    openedFromPalette = Boolean(paletteBackdrop && paletteBackdrop.dataset.open === 'true');
+    window.dispatchEvent(new CustomEvent('portfolio:close-overlays', { detail: { except: 'drawer' } }));
     if (backToPaletteBtn) backToPaletteBtn.hidden = !openedFromPalette;
 
     lastTrigger = trigger || (document.activeElement as HTMLElement | null);
@@ -776,7 +786,7 @@ function initContactForm() {
           source: window.location.href
         })
       });
-      if (!res.ok) throw new Error('Network error');
+      await assertContactResponseOk(res);
       sentOk = true;
       form.reset();
       statusEl.textContent = 'Message sent! Thank you — Samuel will reply soon.';
@@ -853,57 +863,246 @@ function initToastAndPalette() {
   }
 
   const backdrop = document.getElementById('palette-backdrop');
+  const dialog = document.getElementById('palette-dialog');
   const closeBtn = document.getElementById('palette-close');
   const form = document.getElementById('palette-form') as HTMLFormElement | null;
   const input = document.getElementById('palette-input') as HTMLInputElement | null;
   const sendBtn = document.getElementById('palette-send') as HTMLButtonElement | null;
   const messagesEl = document.getElementById('palette-messages');
-  if (!backdrop || !closeBtn || !form || !input || !sendBtn || !messagesEl) return;
+  const spotlightTrigger = document.querySelector<HTMLElement>('[data-spotlight-trigger]');
+  if (!backdrop || !dialog || !closeBtn || !form || !input || !sendBtn || !messagesEl) return;
 
   const history: Array<{ role: 'user' | 'assistant'; content: string }> = [];
   let lastFocused: HTMLElement | null = null;
   let busy = false;
+  let isOpen = false;
+  let spotlightLocked = false;
+  let hoverTimer = 0;
+  let closeTimer = 0;
+  let pointerInDialog = false;
+  let hasEnteredDialog = false;
+  let pointerInTrigger = false;
+  let openedAt = 0;
+  let cooldownUntil = 0;
+  let isScrolling = false;
 
-  const beamWrap = document.getElementById('palette-input-beam');
-  const openPalette = () => {
-    window.dispatchEvent(new CustomEvent('portfolio:close-popover'));
-    lastFocused = document.activeElement as HTMLElement | null;
-    backdrop.hidden = false;
-    document.body.style.overflow = 'hidden';
-    window.setTimeout(() => input.focus(), 40);
+  const isTouchLike = () => window.matchMedia('(hover: none), (pointer: coarse)').matches;
+
+  const cancelHover = () => {
+    if (hoverTimer) {
+      window.clearTimeout(hoverTimer);
+      hoverTimer = 0;
+    }
   };
 
-  const closePalette = () => {
-    backdrop.hidden = true;
+  const cancelClose = () => {
+    if (closeTimer) {
+      window.clearTimeout(closeTimer);
+      closeTimer = 0;
+    }
+  };
+
+  let activeTriggerEl: HTMLElement | null = spotlightTrigger;
+
+  const genie = createGenieAnimator(backdrop, dialog, {
+    openMs: 340,
+    closeMs: 300,
+    restCenterY: () =>
+      backdrop.dataset.mode === 'spotlight'
+        ? Math.min(window.innerHeight * 0.19, 148) + 34
+        : window.innerHeight * 0.5
+  });
+
+  const beamWrap = document.getElementById('palette-input-beam');
+
+  const openPalette = (mode: 'chat' | 'spotlight' = 'chat', lock = true, originEl?: HTMLElement | null) => {
+    cancelHover();
+    cancelClose();
+    window.dispatchEvent(new CustomEvent('portfolio:close-overlays', { detail: { except: 'palette' } }));
+    window.dispatchEvent(new CustomEvent('portfolio:close-popover'));
+
+    const effectiveMode = history.length > 0 ? 'chat' : mode;
+    if (originEl) activeTriggerEl = originEl;
+    if (!isOpen) {
+      lastFocused = document.activeElement as HTMLElement | null;
+    }
+    isOpen = true;
+    openedAt = performance.now();
+    hasEnteredDialog = false;
+    spotlightLocked = lock || effectiveMode === 'chat';
+    backdrop.dataset.mode = effectiveMode;
+    genie.open(activeTriggerEl);
+    window.setTimeout(() => {
+      if (isOpen) input.focus({ preventScroll: true });
+    }, 35);
+  };
+
+  const promoteToChat = () => {
+    if (!isOpen) return;
+    spotlightLocked = true;
+    backdrop.dataset.mode = 'chat';
+  };
+
+  const closePalette = (restoreFocus = true, fromExplicitDismiss = false) => {
+    cancelHover();
+    cancelClose();
+    if (!isOpen) return;
+    isOpen = false;
+    spotlightLocked = false;
+    pointerInDialog = false;
+    hasEnteredDialog = false;
+    if (fromExplicitDismiss) cooldownUntil = performance.now() + 750;
     if (beamWrap) beamWrap.dataset.active = 'false';
-    document.body.style.overflow = '';
-    lastFocused?.focus();
+    genie.close(activeTriggerEl);
+    if (restoreFocus && lastFocused && typeof lastFocused.focus === 'function') {
+      lastFocused.focus({ preventScroll: true });
+    }
     lastFocused = null;
   };
 
-  document.querySelectorAll('[data-open-palette]').forEach((el) => {
-    el.addEventListener('click', openPalette);
+  const scheduleSpotlightClose = (delay = 180) => {
+    cancelClose();
+    if (!isOpen || spotlightLocked || backdrop.dataset.mode !== 'spotlight') return;
+    closeTimer = window.setTimeout(() => {
+      closeTimer = 0;
+      if (
+        isOpen &&
+        !spotlightLocked &&
+        backdrop.dataset.mode === 'spotlight' &&
+        !pointerInDialog &&
+        input.value.trim().length === 0
+      ) {
+        closePalette(false, false);
+      }
+    }, delay);
+  };
+
+  document.querySelectorAll<HTMLElement>('[data-open-palette]').forEach((el) => {
+    el.addEventListener('click', () => openPalette('chat', true, el));
   });
-  window.addEventListener('portfolio:open-palette', openPalette);
-  closeBtn.addEventListener('click', closePalette);
+
+  const armSpotlightHover = () => {
+    if (!spotlightTrigger || isOpen || isScrolling || hoverTimer) return;
+    if (performance.now() < cooldownUntil) return;
+    hoverTimer = window.setTimeout(() => {
+      hoverTimer = 0;
+      if (pointerInTrigger && !isScrolling && !isOpen && performance.now() >= cooldownUntil) {
+        openPalette('spotlight', false, spotlightTrigger);
+      }
+    }, 110);
+  };
+
+  // Snappy 110ms hover-intent blurred macOS Spotlight input on Hero "Ask about me" button
+  if (spotlightTrigger) {
+    spotlightTrigger.addEventListener('pointerenter', (e) => {
+      if (e.pointerType === 'touch' || isTouchLike()) return;
+      pointerInTrigger = true;
+      cancelClose();
+      armSpotlightHover();
+    });
+
+    spotlightTrigger.addEventListener('pointerleave', () => {
+      pointerInTrigger = false;
+      cancelHover();
+    });
+  }
+
+  dialog.addEventListener('pointerenter', () => {
+    pointerInDialog = true;
+    hasEnteredDialog = true;
+    cancelClose();
+  });
+
+  dialog.addEventListener('pointerleave', (e) => {
+    if (e.pointerType === 'touch' || isTouchLike()) return;
+    pointerInDialog = false;
+    if (isOpen && backdrop.dataset.mode === 'spotlight' && !spotlightLocked && hasEnteredDialog) {
+      scheduleSpotlightClose(180);
+    }
+  });
+
+  // If user hovered open and moves cursor away on the backdrop without entering the input bar, close gently
+  backdrop.addEventListener('pointermove', (e) => {
+    if (!isOpen || spotlightLocked || backdrop.dataset.mode !== 'spotlight') return;
+    if (e.pointerType === 'touch' || isTouchLike() || pointerInDialog) return;
+    if (performance.now() - openedAt < 280) return;
+    if (spotlightTrigger) {
+      const tr = spotlightTrigger.getBoundingClientRect();
+      const pad = 28;
+      const nearTrigger =
+        e.clientX >= tr.left - pad &&
+        e.clientX <= tr.right + pad &&
+        e.clientY >= tr.top - pad &&
+        e.clientY <= tr.bottom + pad;
+      if (nearTrigger) {
+        cancelClose();
+        return;
+      }
+    }
+    const dr = dialog.getBoundingClientRect();
+    const nearDialog =
+      e.clientX >= dr.left - 24 &&
+      e.clientX <= dr.right + 24 &&
+      e.clientY >= dr.top - 24 &&
+      e.clientY <= dr.bottom + 24;
+    if (nearDialog) {
+      cancelClose();
+      return;
+    }
+    if (!closeTimer) scheduleSpotlightClose(180);
+  });
+
+  // Prevent background page scroll when wheeling over the blurred backdrop (zero layout reflow!)
+  backdrop.addEventListener(
+    'wheel',
+    (e) => {
+      if (isOpen && e.target === backdrop) e.preventDefault();
+    },
+    { passive: false }
+  );
+
+  // Lock Spotlight open the instant user clicks inside or types a character
+  dialog.addEventListener('pointerdown', () => {
+    if (isOpen) spotlightLocked = true;
+  });
+  input.addEventListener('input', () => {
+    if (isOpen && input.value.length > 0) spotlightLocked = true;
+  });
+
+  window.addEventListener('portfolio:open-palette', () => openPalette('chat', true));
+  window.addEventListener('portfolio:close-overlays', (ev) => {
+    const except = (ev as CustomEvent<{ except?: string }>).detail?.except;
+    if (except !== 'palette' && isOpen) closePalette(false, false);
+  });
+  window.addEventListener('portfolio:scroll-state', (ev) => {
+    isScrolling = Boolean((ev as CustomEvent<{ scrolling?: boolean }>).detail?.scrolling);
+    if (isScrolling) {
+      cancelHover();
+    } else if (pointerInTrigger && !isOpen) {
+      armSpotlightHover();
+    }
+  });
+
+  closeBtn.addEventListener('click', () => closePalette(true, true));
   backdrop.addEventListener('click', (e) => {
-    if (e.target === backdrop) closePalette();
+    if (e.target === backdrop) closePalette(true, true);
   });
 
   document.addEventListener('keydown', (e) => {
     if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
       e.preventDefault();
-      if (backdrop.hidden) openPalette();
-      else closePalette();
-    } else if (e.key === 'Escape' && !backdrop.hidden) {
-      closePalette();
+      if (!isOpen) openPalette('chat', true);
+      else closePalette(true, true);
+    } else if (e.key === 'Escape' && isOpen) {
+      e.preventDefault();
+      closePalette(true, true);
     }
   });
 
   document.querySelectorAll<HTMLButtonElement>('[data-quick-jump]').forEach((b) => {
     b.addEventListener('click', () => {
       const target = b.dataset.quickJump;
-      closePalette();
+      closePalette(false);
       if (target) document.querySelector(target)?.scrollIntoView({ behavior: 'smooth' });
     });
   });
@@ -920,39 +1119,30 @@ function initToastAndPalette() {
     return div;
   };
 
-  // Grounded offline fallback if running locally/without Vercel Edge API
-  const localFallbackAnswer = (q: string): string => {
-    const low = q.toLowerCase();
-    if (/alx|hack|inclusive|access|shadow|wcag|playwright/.test(low)) {
-      return 'Samuel placed Top 3 at the 2026 ALX Accessibility Hackathon with Team Pixel and holds a Certificate of Participation from the two-day event. His team built Inclusive Access, a lightweight plugin that adds 6 Ethiopian languages, voice controls, and keyboard accessibility to any website in two lines of code. Live: https://inclusive-access.onrender.com/site/';
-    }
-    if (/intake|hiring|rabbitmq|ollama|onnx|ats|ranking|formula/.test(low)) {
-      return 'Samuel co-built a private hiring tool that collects applications from email and job boards, reads resumes locally for privacy, and helps recruiters rank candidates fairly with transparent controls and overrides.';
-    }
-    if (/emebet|rbac|redis|vintage|diff|hls|intern|lms/.test(low)) {
-      return 'At Vintage Technologies PLC (Jul 2026 – Present), Samuel builds interfaces and permissions for Emebet Academy—a learning platform used by five types of users, featuring dashboards, live alerts, protected videos, and flexible per-user access controls.';
-    }
-    if (/qa|quick delivery|test/.test(low)) {
-      return 'At Vintage Technologies PLC, Samuel ran confidential pre-release manual QA across the Quick Delivery logistics suite—covering the Admin Dashboard (Field Operations, live & quick orders, trips, riders, businesses, emergency alerts, public tracking & MFA/RBAC), Business Portal (auth, onboarding, menu, live orders, history & notifications), and Customer & Driver mobile apps. Internal test plans and defect logs remain private under NDA.';
-    }
-    if (/hukm|law|rag|pgvector/.test(low)) {
-      return 'HUKM (https://hukm-et.vercel.app/) is a bilingual legal assistant for the Ethiopian Criminal Code that breaks down scenarios and answers questions with citations to real law articles.';
-    }
-    if (/study|lens|fsrs/.test(low)) {
-      return 'StudyLens (https://study-lens-blue.vercel.app/) is a study workspace combining smart resource search, spaced-repetition flashcards, and progress charts.';
-    }
-    if (/seizure|epilep|armband|tinyml|bystander/.test(low)) {
-      return 'Samuel is currently building a Seizure Safety System as his final-year project: a low-cost wearable armband and offline Amharic app that detects seizures and guides family and bystanders through care before, during, and after a seizure. A breadboard prototype is working, and data collection plus TinyML experiments are next.';
-    }
-    if (/contact|email|hire|phone|linkedin/.test(low)) {
-      return 'You can reach Samuel at samuelgirmakebenessa@gmail.com, +251 948 998 804, or https://linkedin.com/in/samuel-girma (Addis Ababa, Ethiopia).';
-    }
-    return 'Samuel Girma is a frontend and full-stack developer interning at Vintage Technologies PLC and a Top 3 finalist at the 2026 ALX Accessibility Hackathon. Ask me about his projects, experience, or how to reach him.';
+  const contactEndpoint = backdrop.dataset.contactEndpoint || '';
+  const fallbackEmail = backdrop.dataset.fallbackEmail || 'samuelgirmakebenessa@gmail.com';
+  let assistantReplyCount = 0;
+
+  const mountComposerIfNeeded = (draft: ComposeDraft | null) => {
+    if (!draft || !contactEndpoint) return;
+    messagesEl.querySelectorAll('[data-ai-composer="true"]').forEach((el) => el.remove());
+    const composer = createInChatComposer({
+      draft,
+      endpoint: contactEndpoint,
+      fallbackEmail,
+      onSent: (summary) => {
+        history.push({ role: 'assistant', content: summary });
+        messagesEl.scrollTop = messagesEl.scrollHeight;
+      }
+    });
+    messagesEl.appendChild(composer);
+    messagesEl.scrollTop = messagesEl.scrollHeight;
   };
 
   const ask = async (question: string) => {
     const trimmed = question.trim();
     if (!trimmed || busy) return;
+    promoteToChat();
     busy = true;
     if (beamWrap) beamWrap.dataset.active = 'true';
     sendBtn.disabled = true;
@@ -962,6 +1152,8 @@ function initToastAndPalette() {
 
     appendBubble('user', trimmed);
     history.push({ role: 'user', content: trimmed });
+
+    const userIntentDraft = detectUserMessageIntent(trimmed);
 
     // Lazy-load ThinkingOrb chunk only when user submits a question (keeps FCP bundle tiny)
     const pending = document.createElement('div');
@@ -992,6 +1184,9 @@ function initToastAndPalette() {
       })
       .catch(() => {});
 
+    let finalReplyText = '';
+    let finalComposeDraft: ComposeDraft | null = null;
+
     try {
       const res = await fetch('/api/chat', {
         method: 'POST',
@@ -1000,22 +1195,26 @@ function initToastAndPalette() {
       });
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const data = await res.json();
-      const reply = typeof data?.content === 'string' && data.content.trim()
-        ? data.content.trim()
-        : localFallbackAnswer(trimmed);
-      orbState.done = true;
-      orbState.stop?.();
-      pending.textContent = reply;
-      history.push({ role: 'assistant', content: reply });
+      if (typeof data?.content === 'string' && data.content.trim()) {
+        const parsed = parseAssistantAction(data.content);
+        finalReplyText = parsed.text;
+        finalComposeDraft = mergeDrafts(parsed.composeDraft, userIntentDraft);
+      } else {
+        const fallback = buildLocalFallbackReply(trimmed, assistantReplyCount);
+        finalReplyText = fallback.text;
+        finalComposeDraft = mergeDrafts(fallback.composeDraft, userIntentDraft);
+      }
     } catch {
-      const reply = localFallbackAnswer(trimmed);
-      orbState.done = true;
-      orbState.stop?.();
-      pending.textContent = reply;
-      history.push({ role: 'assistant', content: reply });
+      const fallback = buildLocalFallbackReply(trimmed, assistantReplyCount);
+      finalReplyText = fallback.text;
+      finalComposeDraft = mergeDrafts(fallback.composeDraft, userIntentDraft);
     } finally {
       orbState.done = true;
       orbState.stop?.();
+      pending.textContent = finalReplyText;
+      history.push({ role: 'assistant', content: finalReplyText });
+      assistantReplyCount += 1;
+      mountComposerIfNeeded(finalComposeDraft);
       busy = false;
       if (beamWrap) beamWrap.dataset.active = 'false';
       sendBtn.disabled = false;
@@ -1157,7 +1356,7 @@ function lazyInitSeizureArmband() {
   let started = false;
   let mounted = false;
   let disposedPage = false;
-  let dispose: (() => void) | null = null;
+  let handleRef: import('./seizure/scene').ArmbandSceneHandle | null = null;
   let sceneMod: typeof import('./seizure/scene') | null = null;
 
   const tryMountIfNear = () => {
@@ -1168,14 +1367,18 @@ function lazyInitSeizureArmband() {
     mounted = true;
     io.disconnect();
     try {
-      const handle = sceneMod.mountSeizureArmband(root, () => {
-        dispose = null;
+      handleRef = sceneMod.mountSeizureArmband(root, () => {
+        handleRef = null;
       });
-      dispose = handle.dispose;
     } catch {
       fallback();
     }
   };
+
+  window.addEventListener('portfolio:seizure-modal', (ev) => {
+    const modalOpen = Boolean((ev as CustomEvent<{ open?: boolean }>).detail?.open);
+    handleRef?.setExternalPause(modalOpen);
+  });
 
   const load = () => {
     if (mounted) return;
@@ -1219,8 +1422,8 @@ function lazyInitSeizureArmband() {
       if (e.persisted) return; // keep the 3D scene alive for bfcache restores
       disposedPage = true;
       io.disconnect();
-      dispose?.();
-      dispose = null;
+      handleRef?.dispose();
+      handleRef = null;
     },
     { once: true }
   );
@@ -1244,6 +1447,8 @@ document.addEventListener('DOMContentLoaded', () => {
   initHeatmapTooltips();
   initLiveGitHubActivity();
   initCredentialDialog();
+  initSeizureModal();
+  initCvModal();
   initFlickeringGrids();
   initHalftoneFields();
   lazyInitFooterTopography();

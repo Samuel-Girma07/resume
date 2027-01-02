@@ -1,0 +1,300 @@
+---
+import profile from '../data/profile.json';
+
+interface Props {
+  embedded?: boolean;
+}
+
+const { embedded = false } = Astro.props;
+const { owner, experience, projects, education, certifications, languages } = profile;
+
+const cvProjects = ['hiring-intake', 'inclusive-access', 'hukm', 'cv-builder']
+  .map((id) => projects.find((p) => p.id === id))
+  .filter((p): p is (typeof projects)[number] => Boolean(p));
+
+const skillGroups = [
+  { label: 'Frontend & UI', items: ['React', 'Next.js', 'TypeScript', 'JavaScript', 'Tailwind CSS', 'Web Components (Shadow DOM)', 'Zustand', 'TanStack Query', 'Recharts'] },
+  { label: 'Backend & Systems', items: ['Node.js', 'NestJS', 'Express.js', 'PostgreSQL', 'pgvector', 'TypeORM', 'Prisma', 'Redis', 'RabbitMQ', 'Supabase', 'REST/OpenAPI 3.1', 'Socket.IO', 'JWT'] },
+  { label: 'Testing, AI & QA', items: ['Playwright (150+ E2E Tests)', 'Vitest', 'WCAG 2.2 AA', 'Manual & Functional QA', 'Ollama / ONNX Embeddings', 'RBAC & Fairness Testing'] },
+  { label: 'Languages & Tools', items: ['TypeScript', 'JavaScript', 'SQL', 'Python', 'GitHub Actions', 'Docker', 'Figma'] }
+];
+---
+
+<div class={`cv-sheet ${embedded ? 'cv-sheet-embedded' : ''}`}>
+  <header class="cv-header">
+    <h1 class="cv-name">{owner.name}</h1>
+    <div class="cv-headline">{owner.cvHeadline}</div>
+    <div class="cv-contact-line">
+      {owner.location} | <a href={`tel:${owner.contact.phoneHref}`}>{owner.contact.phone}</a> | <a href={`mailto:${owner.contact.email}`}>{owner.contact.email}</a>
+    </div>
+    <div class="cv-contact-line">
+      <a href={owner.contact.linkedin} target={embedded ? '_blank' : undefined} rel={embedded ? 'noopener noreferrer' : undefined}>{owner.contact.linkedinDisplay}</a> | <a href={owner.contact.github} target={embedded ? '_blank' : undefined} rel={embedded ? 'noopener noreferrer' : undefined}>{owner.contact.githubDisplay}</a> | <a href={owner.contact.website} target={embedded ? '_blank' : undefined} rel={embedded ? 'noopener noreferrer' : undefined}>{owner.contact.websiteDisplay}</a>
+    </div>
+  </header>
+
+  <section class="cv-sec">
+    <h2 class="cv-sec-title">Summary</h2>
+    <p class="cv-p">{owner.cvSummary}</p>
+  </section>
+
+  <section class="cv-sec">
+    <h2 class="cv-sec-title">Experience</h2>
+    {experience.map((job) => (
+      <div class="cv-item">
+        <div class="cv-row-head">
+          <span class="cv-row-title">{job.role}</span>
+          <span class="cv-row-meta">{job.period}</span>
+        </div>
+        <div class="cv-row-sub">{job.company}, {job.location}</div>
+        <ul class="cv-ul">
+          {job.bullets.map((b) => <li class="cv-li">{b}</li>)}
+        </ul>
+      </div>
+    ))}
+  </section>
+
+  <section class="cv-sec">
+    <h2 class="cv-sec-title">Hackathons &amp; Projects</h2>
+    {cvProjects.map((proj) => (
+      <div class="cv-item">
+        <div class="cv-row-head">
+          <span class="cv-row-title">{proj.name} — {proj.subtitle}</span>
+          <span class="cv-row-meta">
+            {proj.liveUrl && (
+              <a href={proj.liveUrl} target={embedded ? '_blank' : undefined} rel={embedded ? 'noopener noreferrer' : undefined}>
+                {proj.liveUrl.replace(/^https?:\/\//, '').replace(/\/$/, '')}
+              </a>
+            )}
+            {proj.liveUrl && proj.githubUrl && ' · '}
+            {proj.githubUrl && (
+              <a href={proj.githubUrl} target={embedded ? '_blank' : undefined} rel={embedded ? 'noopener noreferrer' : undefined}>
+                GitHub
+              </a>
+            )}
+            {!proj.liveUrl && !proj.githubUrl && (proj.status === 'NDA' ? 'NDA · Anonymized' : proj.year)}
+          </span>
+        </div>
+        <ul class="cv-ul">
+          <li class="cv-li">{proj.description.replace(/\s*\(Hosted on Render[^)]*\)/i, '')}</li>
+        </ul>
+        <p class="cv-stack-line">Stack: {proj.stack.join(', ')}</p>
+      </div>
+    ))}
+  </section>
+
+  <section class="cv-sec cv-skills-list">
+    <h2 class="cv-sec-title">Technical Skills</h2>
+    {skillGroups.map((g) => (
+      <p class="cv-skill-p"><strong>{g.label}:</strong> {g.items.join(', ')}</p>
+    ))}
+  </section>
+
+  <section class="cv-sec">
+    <h2 class="cv-sec-title">Education</h2>
+    {education.map((edu) => (
+      <div class="cv-item">
+        <div class="cv-row-head">
+          <span class="cv-row-title">{edu.degree}</span>
+          <span class="cv-row-meta">{edu.period}</span>
+        </div>
+        <div class="cv-row-sub">{edu.institution}, {edu.location}</div>
+        {edu.coursework && (
+          <p class="cv-coursework">Relevant coursework: {edu.coursework}</p>
+        )}
+      </div>
+    ))}
+  </section>
+
+  <section class="cv-sec">
+    <h2 class="cv-sec-title">Certifications &amp; Languages</h2>
+    <p class="cv-p"><strong>Certification:</strong> {certifications.join('; ')} · <strong>Award:</strong> Top 3, ALX Accessibility Hackathon (2026)</p>
+    <p class="cv-p"><strong>Languages:</strong> {languages.join(', ')}</p>
+  </section>
+</div>
+
+<style is:global>
+  .cv-sheet {
+    max-width: 210mm;
+    margin: 16px auto;
+    background: #ffffff;
+    color: #111827;
+    padding: 11mm 13mm;
+    box-shadow: 0 8px 30px rgba(0, 0, 0, 0.08);
+    font-family: "Geist Variable", "Geist", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    font-size: 8.3pt;
+    line-height: 1.28;
+    text-align: left;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+  .cv-sheet.cv-sheet-embedded {
+    max-width: none;
+    margin: 0;
+    padding: 28px 34px 32px;
+    box-shadow: none;
+    font-size: 12.2px;
+    line-height: 1.42;
+  }
+  .cv-sheet * {
+    box-sizing: border-box;
+  }
+  .cv-header {
+    text-align: center;
+    margin-bottom: 8px;
+  }
+  .cv-name {
+    margin: 0;
+    font-size: 16.5pt;
+    font-weight: 700;
+    letter-spacing: 0.02em;
+    color: #0f172a;
+    text-transform: uppercase;
+    line-height: 1.15;
+  }
+  .cv-sheet-embedded .cv-name {
+    font-size: 21px;
+  }
+  .cv-headline {
+    margin: 2px 0 3px;
+    font-size: 8.9pt;
+    font-weight: 600;
+    color: #1e3a5f;
+  }
+  .cv-sheet-embedded .cv-headline {
+    font-size: 12px;
+  }
+  .cv-contact-line {
+    margin: 1.5px 0;
+    font-size: 8pt;
+    color: #374151;
+  }
+  .cv-sheet-embedded .cv-contact-line {
+    font-size: 11.5px;
+  }
+  .cv-sheet a {
+    color: #1d4ed8;
+    text-decoration: none;
+  }
+  .cv-sheet a:hover {
+    text-decoration: underline;
+  }
+  .cv-sec-title {
+    margin: 7px 0 4px;
+    padding-bottom: 2px;
+    border-bottom: 1px solid #1e3a5f;
+    font-size: 8.5pt;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: #1e3a5f;
+  }
+  .cv-sheet-embedded .cv-sec-title {
+    margin: 12px 0 5px;
+    font-size: 11.5px;
+  }
+  .cv-p {
+    margin: 0 0 3px;
+    color: #111827;
+  }
+  .cv-p strong,
+  .cv-skill-p strong {
+    font-weight: 700;
+    color: #0f172a;
+  }
+  .cv-row-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 10px;
+    margin-top: 4px;
+  }
+  .cv-row-title {
+    font-weight: 700;
+    font-size: 8.5pt;
+    color: #0f172a;
+  }
+  .cv-sheet-embedded .cv-row-title {
+    font-size: 12.2px;
+  }
+  .cv-row-meta {
+    font-size: 7.9pt;
+    color: #4b5563;
+    white-space: nowrap;
+  }
+  .cv-sheet-embedded .cv-row-meta {
+    font-size: 11px;
+  }
+  .cv-row-sub {
+    font-size: 8pt;
+    font-style: italic;
+    color: #4b5563;
+    margin-bottom: 2px;
+  }
+  .cv-sheet-embedded .cv-row-sub {
+    font-size: 11.5px;
+  }
+  .cv-ul {
+    list-style: disc;
+    margin: 2px 0 4px;
+    padding-left: 16px;
+  }
+  .cv-li {
+    margin-bottom: 2px;
+    color: #111827;
+  }
+  .cv-stack-line {
+    font-size: 7.9pt;
+    color: #4b5563;
+    font-style: italic;
+    margin: -1px 0 3px 16px;
+  }
+  .cv-sheet-embedded .cv-stack-line {
+    font-size: 11.2px;
+  }
+  .cv-skill-p {
+    margin: 0 0 2.5px;
+    font-size: 8.1pt;
+    color: #111827;
+  }
+  .cv-sheet-embedded .cv-skill-p {
+    font-size: 11.8px;
+  }
+  .cv-coursework {
+    margin: 0 0 2px;
+    font-size: 8.4pt;
+    color: #4b5563;
+  }
+  .cv-sheet-embedded .cv-coursework {
+    font-size: 11.5px;
+  }
+  @media (max-width: 640px) {
+    .cv-sheet.cv-sheet-embedded {
+      padding: 18px 16px 22px;
+    }
+    .cv-row-head {
+      flex-direction: column;
+      gap: 1px;
+    }
+  }
+  @media print {
+    .cv-sheet,
+    .cv-sheet.cv-sheet-embedded {
+      margin: 0 !important;
+      padding: 0 !important;
+      box-shadow: none !important;
+      max-width: none !important;
+      font-size: 8.3pt !important;
+      line-height: 1.28 !important;
+    }
+    .cv-sheet-embedded .cv-name { font-size: 16.5pt !important; }
+    .cv-sheet-embedded .cv-headline { font-size: 8.9pt !important; }
+    .cv-sheet-embedded .cv-contact-line { font-size: 8pt !important; }
+    .cv-sheet-embedded .cv-sec-title { margin: 6px 0 3px !important; font-size: 8.5pt !important; }
+    .cv-sheet-embedded .cv-row-title { font-size: 8.5pt !important; }
+    .cv-sheet-embedded .cv-row-meta { font-size: 7.9pt !important; }
+    .cv-sheet-embedded .cv-row-sub { font-size: 8pt !important; }
+    .cv-sheet-embedded .cv-stack-line { font-size: 7.9pt !important; }
+    .cv-sheet-embedded .cv-skill-p { font-size: 8.1pt !important; }
+    .cv-sheet-embedded .cv-coursework { font-size: 8.4pt !important; }
+  }
+</style>

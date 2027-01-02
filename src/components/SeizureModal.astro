@@ -1,0 +1,1883 @@
+---
+import profile from '../data/profile.json';
+
+const seizure = profile.projects.find((p) => p.id === 'seizure-safety-system');
+const waveHeights = [14, 24, 34, 20, 38, 28, 18, 36, 42, 22, 30, 40, 26, 16, 34, 42, 28, 20, 36, 24, 30, 16];
+
+// Hardware geometry helpers for the 6 physical component tiles
+const espPins = Array.from({ length: 15 }, (_, i) => +(24 + i * 8.6).toFixed(2));
+const espMatrixRows = ['10110', '11001', '10101', '01110', '11011'];
+const espMatrixDots = espMatrixRows.flatMap((row, r) =>
+  [...row].flatMap((ch, c) => (ch === '1' ? [{ x: +(74.5 + c * 2.5).toFixed(2), y: +(66.5 + r * 2.5).toFixed(2) }] : []))
+);
+
+const mpuPins = ['VCC', 'GND', 'SCL', 'SDA', 'XDA', 'XCL', 'AD0', 'INT'].map((label, i) => ({
+  label,
+  x: +(49.75 + i * 11.5).toFixed(2)
+}));
+const qfnOffsets = [-8.75, -5.25, -1.75, 1.75, 5.25, 8.75];
+
+// Matches the 10-hole staggered grille in src/scripts/seizure/parts-shell.ts
+const shellGrille: Array<[number, number]> = [
+  [118, 72.5], [118, 78.8], [118, 85.1], [118, 91.4],
+  [112.5, 75.6], [112.5, 82.0], [112.5, 88.3],
+  [123.5, 75.6], [123.5, 82.0], [123.5, 88.3]
+];
+
+const qrGrid = [
+  '1111101011111',
+  '1000100010001',
+  '1010101010101',
+  '1000100010001',
+  '1111101011111',
+  '0000001100000',
+  '1010101010101',
+  '0000000110100',
+  '1111101011011',
+  '1000100100101',
+  '1010101011010',
+  '1000101100111',
+  '1111101011001'
+];
+const qrCells = qrGrid.flatMap((row, r) =>
+  [...row].flatMap((ch, c) => (ch === '1' ? [{ x: +(67.05 + c * 2.3).toFixed(2), y: +(44.05 + r * 2.3).toFixed(2) }] : []))
+);
+---
+
+<!-- Seizure Safety System — Interactive Hardware Schematic, Care Loop & Bystander Console -->
+<div
+  id="seizure-modal-backdrop"
+  data-open="false"
+  data-anim="closed"
+  aria-hidden="true"
+  class="no-print modal-backdrop-smooth fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-5"
+>
+  <div
+    id="seizure-modal-dialog"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="seizure-modal-title"
+    data-inspect="false"
+    class="modal-shell-smooth mac-window-shell sz-dialog-shell relative flex max-h-[92dvh] w-full max-w-[960px] flex-col overflow-hidden rounded-[16px] border border-white/12 bg-[#0b0c0d] text-foreground shadow-[0_32px_90px_rgba(0,0,0,0.82)] md:max-h-[min(92dvh,660px)] md:flex-row"
+  >
+    <!-- Left Pane: Unified Widened Sage Expanded-View Section (Description Rail + Interactive 3D Stage + SVG Leader Line) -->
+    <div
+      id="sz-left-section"
+      class="sz-left-section relative flex min-h-[240px] w-full shrink-0 flex-col overflow-hidden border-b border-white/10 bg-[#e9f1ec] sm:min-h-[280px] md:min-h-[520px] md:w-auto md:min-w-0 md:flex-1 md:border-b-0 md:border-r min-[880px]:flex-row"
+    >
+      <!-- Subtle sage halftone dot grid spanning the entire widened left section -->
+      <div
+        class="pointer-events-none absolute inset-0 opacity-40"
+        style="background-image: radial-gradient(rgba(15,46,42,0.16) 1px, transparent 1px); background-size: 14px 14px;"
+        aria-hidden="true"
+      />
+
+      <!-- Description Column (collapses to 0px at rest; smoothly widens inside the sage section when inspecting) -->
+      <div id="sz-inspect-rail" class="sz-inspect-rail relative z-[20]">
+        <div class="sz-inspect-rail-inner">
+          <div class="sz-inspect-rail-pad">
+            <aside
+              id="sz-3d-callout"
+              data-open="false"
+              data-comp="mcu"
+              aria-hidden="true"
+              role="region"
+              aria-labelledby="sz-callout-name"
+              class="sz-3d-callout relative flex w-full flex-col overflow-hidden rounded-[13px] border border-white/14 bg-[#0c0d0f] text-foreground shadow-[0_20px_48px_rgba(11,29,24,0.28),0_2px_10px_rgba(0,0,0,0.22),inset_0_1px_0_rgba(255,255,255,0.08)]"
+            >
+              <div class="modal-scroll min-h-0 flex-1 overflow-y-auto px-3.5 py-3">
+                <div class="flex items-start justify-between gap-2">
+                  <div class="min-w-0">
+                    <h4 id="sz-callout-name" class="text-[13.5px] font-semibold tracking-[-0.015em] text-foreground">
+                      ESP8266 → ESP32 Dev Board
+                    </h4>
+                    <span id="sz-callout-code" class="mt-0.5 block font-mono text-[10px] text-white/45">
+                      WROOM-32
+                    </span>
+                  </div>
+                  <button
+                    type="button"
+                    id="sz-callout-close"
+                    aria-label="Close component description"
+                    class="-mr-1 -mt-0.5 inline-flex size-6 shrink-0 cursor-pointer items-center justify-center rounded-md border border-white/10 bg-white/[0.04] text-white/60 transition-colors hover:bg-white/[0.1] hover:text-foreground"
+                  >
+                    <svg class="size-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                      <path d="M18 6 6 18" /><path d="m6 6 12 12" />
+                    </svg>
+                  </button>
+                </div>
+
+                <p id="sz-callout-what" class="mt-2 text-[12px] leading-[1.45] text-white/85"></p>
+
+                <ul id="sz-callout-uses" class="mt-2.5 space-y-1.5 border-t border-white/[0.08] pt-2.5 text-[11.5px] leading-[1.4] text-white/70"></ul>
+              </div>
+            </aside>
+          </div>
+        </div>
+      </div>
+
+      <!-- 3D Wearable Stage Column (never covered by #sz-3d-callout) -->
+      <div class="relative min-h-[200px] min-w-0 flex-1 sm:min-h-[220px] min-[880px]:min-h-0">
+        <div
+          class="seizure-stage"
+          data-seizure-modal-stage
+          data-mode="fallback"
+          role="group"
+          aria-label="Seizure Safety System enlarged interactive 3D wearable armband"
+        >
+          <div class="seizure-poster-frame">
+            <img
+              src={seizure?.images[0] ?? '/projects/seizure-exploded.webp'}
+              alt="Seizure Safety System exploded wearable armband prototype"
+              width="1280"
+              height="853"
+              loading="lazy"
+              decoding="async"
+              class="seizure-poster"
+            />
+          </div>
+          <canvas class="seizure-canvas" data-seizure-canvas aria-hidden="true" />
+
+          <div class="seizure-hud !px-3 !pb-3">
+            <span class="seizure-hint" data-seizure-hint>Drag to orbit</span>
+            <button
+              type="button"
+              class="seizure-toggle"
+              data-seizure-toggle
+              data-exploded="false"
+              title="Toggle exploded view"
+            >
+              <svg class="size-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M12 3 3 7.5 12 12l9-4.5L12 3Z" />
+                <path d="m3 12 9 4.5 9-4.5" />
+                <path d="m3 16.5 9 4.5 9-4.5" />
+              </svg>
+              <span data-seizure-toggle-label>Explode</span>
+            </button>
+          </div>
+          <p id="seizure-modal-3d-help" class="sr-only">
+            Enlarged interactive 3D exploded view of the Seizure Safety System wearable armband. Drag or use arrow keys to orbit; click or press Explode to toggle exploded layers.
+          </p>
+        </div>
+      </div>
+
+      <!-- Live 3D-to-2D SVG Leader Line spanning across rail & 3D stage inside #sz-left-section -->
+      <svg
+        id="sz-callout-svg"
+        data-open="false"
+        data-mode="none"
+        class="sz-callout-svg pointer-events-none absolute inset-0 z-[25] size-full overflow-visible"
+        aria-hidden="true"
+      >
+        <path
+          id="sz-leader-halo"
+          pathLength="100"
+          d=""
+          fill="none"
+          stroke="rgba(255,255,255,0.85)"
+          stroke-width="3.6"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+        />
+        <path
+          id="sz-leader-line"
+          pathLength="100"
+          d=""
+          fill="none"
+          stroke="#0f766e"
+          stroke-width="1.85"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+        />
+        <circle
+          id="sz-leader-card-dot"
+          cx="0"
+          cy="0"
+          r="3.4"
+          fill="#0d9488"
+          stroke="#ffffff"
+          stroke-width="1.4"
+        />
+        <g id="sz-leader-anchor" transform="translate(0 0)">
+          <circle
+            cx="0"
+            cy="0"
+            r="10"
+            fill="none"
+            stroke="#0f766e"
+            stroke-width="1.6"
+            class="sz-callout-pulse"
+          />
+          <circle cx="0" cy="0" r="5.5" fill="#ffffff" fill-opacity="0.96" />
+          <circle cx="0" cy="0" r="3.4" fill="#0f2e2a" />
+        </g>
+      </svg>
+    </div>
+
+    <!-- Right Pane: Stable-width Hardware Gallery & Care Console -->
+    <div class="flex min-h-0 min-w-0 flex-1 flex-col bg-[#0b0c0d] md:w-[450px] md:flex-none md:shrink-0 lg:w-[488px] xl:w-[512px]">
+      <!-- Quiet Editorial Header -->
+      <div class="flex items-start justify-between gap-3 px-5 pt-4 pb-3">
+        <div class="min-w-0 space-y-0.5">
+          <div class="flex flex-wrap items-center gap-2">
+            <h3 id="seizure-modal-title" class="text-[17px] font-semibold tracking-[-0.02em] text-foreground">
+              Seizure Safety System
+            </h3>
+            <span class="badge-status badge-ongoing-rd">
+              <span class="badge-dot" aria-hidden="true" />
+              <span>Ongoing</span>
+            </span>
+          </div>
+          <p class="truncate text-xs text-muted-foreground">
+            Offline wearable seizure detector &amp; Amharic care companion.
+          </p>
+        </div>
+
+        <div class="flex shrink-0 items-center gap-1.5">
+          <kbd class="hidden sm:inline-flex items-center rounded-[5px] border border-white/10 bg-white/[0.03] px-1.5 py-0.5 font-mono text-[10px] leading-none text-white/45">
+            ESC
+          </kbd>
+          <button
+            type="button"
+            id="seizure-modal-close"
+            aria-label="Close Seizure Safety System preview"
+            class="inline-flex size-7.5 cursor-pointer items-center justify-center rounded-lg border border-white/10 bg-white/[0.03] text-white/60 transition-colors hover:bg-white/[0.08] hover:text-foreground"
+          >
+            <svg class="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M18 6 6 18" /><path d="m6 6 12 12" />
+            </svg>
+          </button>
+        </div>
+      </div>
+
+      <!-- Quiet Underline Tab Rail -->
+      <div class="border-b border-white/[0.08] px-5">
+        <div class="flex items-center gap-5" role="tablist" aria-label="Seizure safety interactive views">
+          <button
+            type="button"
+            role="tab"
+            data-sz-tab="components"
+            aria-selected="true"
+            class="sz-tab relative inline-flex cursor-pointer items-center gap-1.5 pb-2.5 text-xs font-medium text-foreground transition-colors"
+          >
+            <span>Components</span>
+          </button>
+          <button
+            type="button"
+            role="tab"
+            data-sz-tab="care"
+            aria-selected="false"
+            class="sz-tab relative inline-flex cursor-pointer items-center gap-1.5 pb-2.5 text-xs font-medium text-white/50 transition-colors hover:text-white/85"
+          >
+            <span>Care Loop</span>
+          </button>
+          <button
+            type="button"
+            role="tab"
+            data-sz-tab="bystander"
+            aria-selected="false"
+            class="sz-tab relative inline-flex cursor-pointer items-center gap-1.5 pb-2.5 text-xs font-medium text-white/50 transition-colors hover:text-white/85"
+          >
+            <span>Bystander</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Dynamic Visual Stage -->
+      <div class="relative min-h-0 flex-1 overflow-hidden">
+        <div class="modal-scroll h-full overflow-y-auto overscroll-contain px-5 py-3">
+        <!-- ================================================================
+             MODE 1 (DEFAULT): STUDIO HARDWARE PARTS GALLERY (CLICK TO INSPECT IN 3D)
+             ================================================================ -->
+        <div data-sz-pane="components" class="seizure-pane-in">
+          <!-- Dark-Studio Physical Hardware Parts Grid (2×3 roomy teardown tray) -->
+          <div
+            id="sz-hw-grid"
+            data-focus=""
+            role="group"
+            aria-label="Physical hardware components inside the Seizure Safety System wearable prototype"
+            class="grid grid-cols-2 gap-2.5"
+          >
+            <!-- 1. ESP8266 / ESP32 DEV BOARD -->
+            <button
+              type="button"
+              class="sz-hw-tile group relative flex min-w-0 cursor-pointer flex-col overflow-hidden rounded-[12px] border border-white/[0.08] bg-[#101214] p-2 text-left"
+              data-sz-comp="mcu"
+              data-active="false"
+              aria-pressed="false"
+              aria-label="Inspect ESP8266 to ESP32 Dev Board hardware"
+            >
+              <div class="relative flex h-[92px] w-full items-center justify-center overflow-hidden rounded-[8px] bg-[#07080a] p-1">
+                <svg viewBox="0 0 180 116" class="block h-full w-auto max-w-full select-none" aria-hidden="true">
+                  <defs>
+                    <radialGradient id="sz-c1-stage" cx="50%" cy="50%" r="58%">
+                      <stop offset="0%" stop-color="rgba(52,211,153,0.12)" />
+                      <stop offset="62%" stop-color="rgba(255,255,255,0.035)" />
+                      <stop offset="100%" stop-color="rgba(6,7,9,0)" />
+                    </radialGradient>
+                    <linearGradient id="sz-c1-pcb" x1="0%" y1="0%" x2="100%" y2="100%">
+                      <stop offset="0%" stop-color="#191d22" />
+                      <stop offset="50%" stop-color="#101316" />
+                      <stop offset="100%" stop-color="#0a0c0e" />
+                    </linearGradient>
+                    <linearGradient id="sz-c1-shield" x1="0%" y1="0%" x2="100%" y2="100%">
+                      <stop offset="0%" stop-color="#dcdfe3" />
+                      <stop offset="48%" stop-color="#b4b9bf" />
+                      <stop offset="100%" stop-color="#8d939a" />
+                    </linearGradient>
+                    <linearGradient id="sz-c1-metal" x1="0%" y1="0%" x2="0%" y2="100%">
+                      <stop offset="0%" stop-color="#d8dce0" />
+                      <stop offset="55%" stop-color="#a8aeb5" />
+                      <stop offset="100%" stop-color="#7c828a" />
+                    </linearGradient>
+                    <radialGradient id="sz-c1-led-r" cx="50%" cy="50%" r="50%">
+                      <stop offset="0%" stop-color="#ff6a5e" stop-opacity="0.95" />
+                      <stop offset="45%" stop-color="#ff2b1c" stop-opacity="0.45" />
+                      <stop offset="100%" stop-color="#ff2b1c" stop-opacity="0" />
+                    </radialGradient>
+                    <radialGradient id="sz-c1-led-g" cx="50%" cy="50%" r="50%">
+                      <stop offset="0%" stop-color="#6eff9c" stop-opacity="0.95" />
+                      <stop offset="45%" stop-color="#22e058" stop-opacity="0.45" />
+                      <stop offset="100%" stop-color="#22e058" stop-opacity="0" />
+                    </radialGradient>
+                  </defs>
+
+                  <rect width="180" height="116" fill="url(#sz-c1-stage)" />
+
+                  <!-- Matte-black PCB silhouette & drop shadow -->
+                  <rect x="13.5" y="16" width="144" height="88" rx="6" fill="rgba(0,0,0,0.65)" />
+                  <rect x="12" y="14" width="144" height="88" rx="6" fill="url(#sz-c1-pcb)" stroke="rgba(255,255,255,0.22)" stroke-width="0.8" />
+                  <rect x="13" y="15" width="142" height="86" rx="5.2" fill="none" stroke="rgba(255,255,255,0.06)" stroke-width="0.6" />
+
+                  <!-- Subtle copper traces on right half -->
+                  <g fill="none" stroke="#1e272b" stroke-width="1" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M 94 42 H 104 L 109 37" />
+                    <path d="M 94 49 H 106 L 111 54" />
+                    <path d="M 94 64 H 103" />
+                    <path d="M 94 72 H 106 L 114 76" />
+                    <path d="M 121 58 H 134 L 140 62" />
+                    <path d="M 121 63 H 132 L 138 69" />
+                    <path d="M 128 38 V 49 H 142" />
+                  </g>
+
+                  <!-- Antenna keep-out zone + Gold meander PCB trace -->
+                  <rect x="15" y="32" width="23" height="52" rx="2" fill="#090a0c" stroke="rgba(255,255,255,0.06)" stroke-width="0.5" />
+                  <path
+                    d="M 38 76 H 33.5 V 39 H 28.5 V 74 H 23.5 V 39 H 18.5 V 75"
+                    fill="none"
+                    stroke="#d7ac4a"
+                    stroke-width="1.8"
+                    stroke-linecap="square"
+                    stroke-linejoin="miter"
+                  />
+                  <path
+                    d="M 38 76 H 33.5 V 39 H 28.5 V 74 H 23.5 V 39 H 18.5 V 75"
+                    fill="none"
+                    stroke="#f3d684"
+                    stroke-width="0.55"
+                    opacity="0.55"
+                    stroke-linecap="square"
+                    stroke-linejoin="miter"
+                  />
+
+                  <!-- Brushed silver metal RF shield can -->
+                  <rect x="39.5" y="29" width="54" height="58" rx="3.4" fill="#4f545b" />
+                  <rect x="41.2" y="30.6" width="50.6" height="54.8" rx="2.5" fill="url(#sz-c1-shield)" stroke="rgba(255,255,255,0.45)" stroke-width="0.55" />
+                  <rect x="43.5" y="33" width="46" height="50" rx="1.6" fill="none" stroke="rgba(34,40,46,0.28)" stroke-width="0.7" />
+                  <!-- Brushed metal hairlines -->
+                  <g stroke="rgba(255,255,255,0.18)" stroke-width="0.45">
+                    <line x1="43" y1="38" x2="90" y2="38" />
+                    <line x1="43" y1="44" x2="90" y2="44" />
+                    <line x1="43" y1="68" x2="90" y2="68" />
+                    <line x1="43" y1="77" x2="90" y2="77" />
+                  </g>
+                  <text x="46.5" y="47" fill="rgba(28,33,38,0.85)" font-family="var(--font-mono)" font-size="8.4" font-weight="700" letter-spacing="0.02em">ESP32</text>
+                  <text x="46.8" y="54.8" fill="rgba(28,33,38,0.68)" font-family="var(--font-mono)" font-size="4.4" font-weight="600">WROOM-32</text>
+                  <text x="46.8" y="61" fill="rgba(28,33,38,0.55)" font-family="var(--font-mono)" font-size="3.7">Wi-Fi+BLE</text>
+                  <!-- Mini 2D DataMatrix etched on shield -->
+                  <g fill="rgba(28,33,38,0.75)">
+                    {espMatrixDots.map((d) => (
+                      <rect x={d.x} y={d.y} width="2.1" height="2.1" />
+                    ))}
+                  </g>
+
+                  <!-- Dual rows of 15 metallic header pins + black plastic strips -->
+                  <rect x="20" y="16.2" width="128.4" height="6.8" rx="1.4" fill="#15171b" stroke="rgba(255,255,255,0.13)" stroke-width="0.45" />
+                  <rect x="20" y="93" width="128.4" height="6.8" rx="1.4" fill="#15171b" stroke="rgba(255,255,255,0.13)" stroke-width="0.45" />
+                  {espPins.map((px) => (
+                    <g>
+                      <circle cx={px} cy="19.6" r="2.2" fill="#b8933d" opacity="0.55" />
+                      <rect x={px - 1.5} y="18.1" width="3" height="3" rx="0.4" fill="#cfd4da" />
+                      <rect x={px - 1.5} y="18.1" width="1.4" height="1.4" fill="#f3f6f8" />
+                      <circle cx={px} cy="96.4" r="2.2" fill="#b8933d" opacity="0.55" />
+                      <rect x={px - 1.5} y="94.9" width="3" height="3" rx="0.4" fill="#cfd4da" />
+                      <rect x={px - 1.5} y="94.9" width="1.4" height="1.4" fill="#f3f6f8" />
+                    </g>
+                  ))}
+
+                  <!-- Silver Micro-USB receptacle on right edge -->
+                  <rect x="148" y="45" width="22.5" height="26" rx="2" fill="url(#sz-c1-metal)" stroke="rgba(255,255,255,0.35)" stroke-width="0.55" />
+                  <rect x="150.5" y="48.5" width="13" height="19" rx="1.2" fill="none" stroke="rgba(35,40,45,0.32)" stroke-width="0.6" />
+                  <path d="M 155 45 V 50 M 155 71 V 66" stroke="rgba(35,40,45,0.45)" stroke-width="0.8" />
+                  <rect x="168.2" y="48.2" width="2.4" height="19.6" rx="0.8" fill="#0e1012" />
+                  <rect x="169.4" y="51.5" width="1.3" height="13" fill="#6b7179" />
+
+                  <!-- Black SOIC-8 USB-UART bridge IC + leads -->
+                  <g>
+                    {[-5.2, -1.7, 1.7, 5.2].map((dx) => (
+                      <g fill="#c9cdd3">
+                        <rect x={110.15 + dx} y="51.8" width="1.7" height="2.4" />
+                        <rect x={110.15 + dx} y="65.8" width="1.7" height="2.4" />
+                      </g>
+                    ))}
+                    <rect x="103" y="54" width="16" height="12" rx="1.2" fill="#181a1f" stroke="rgba(255,255,255,0.16)" stroke-width="0.45" />
+                    <circle cx="106" cy="57" r="0.9" fill="#4f545d" />
+                  </g>
+
+                  <!-- Silver crystal oscillator -->
+                  <rect x="102" y="31" width="14" height="6.8" rx="2.6" fill="url(#sz-c1-metal)" stroke="rgba(255,255,255,0.32)" stroke-width="0.45" />
+
+                  <!-- Voltage regulator (SOT-223) -->
+                  <rect x="135.5" y="27.5" width="8" height="2.5" rx="0.4" fill="#c2c7cd" />
+                  <rect x="134" y="29.8" width="11" height="7" rx="0.9" fill="#181a1f" stroke="rgba(255,255,255,0.14)" stroke-width="0.4" />
+                  <g fill="#c9cdd3">
+                    <rect x="135.2" y="36.8" width="1.6" height="2" />
+                    <rect x="138.7" y="36.8" width="1.6" height="2" />
+                    <rect x="142.2" y="36.8" width="1.6" height="2" />
+                  </g>
+
+                  <!-- EN & BOOT tactile switches -->
+                  {[27, 81].map((sy) => (
+                    <g>
+                      <rect x="120" y={sy} width="10" height="8" rx="1.2" fill="#181a1f" stroke="rgba(255,255,255,0.16)" stroke-width="0.45" />
+                      <circle cx="125" cy={sy + 4} r="2.4" fill="url(#sz-c1-metal)" />
+                      <circle cx="124.3" cy={sy + 3.3} r="0.8" fill="#eef2f6" />
+                    </g>
+                  ))}
+
+                  <!-- Electrolytic capacitors -->
+                  {[39.5, 76.5].map((cy) => (
+                    <g>
+                      <circle cx="140.5" cy={cy} r="4.3" fill="url(#sz-c1-metal)" stroke="rgba(255,255,255,0.3)" stroke-width="0.45" />
+                      <path d={`M 140.5 ${cy - 3.9} A 3.9 3.9 0 0 0 140.5 ${cy + 3.9} Z`} fill="#191b1f" />
+                    </g>
+                  ))}
+
+                  <!-- Tiny SMD resistors & tan MLCC caps -->
+                  <g>
+                    {[
+                      { x: 98, y: 42, body: '#b88b58' },
+                      { x: 106, y: 42, body: '#23252a' },
+                      { x: 98, y: 74, body: '#b88b58' },
+                      { x: 107, y: 74, body: '#23252a' },
+                      { x: 132, y: 55, body: '#b88b58' },
+                      { x: 132, y: 63, body: '#23252a' }
+                    ].map((p) => (
+                      <g>
+                        <rect x={p.x - 1} y={p.y} width="6.5" height="2.8" rx="0.4" fill="#cfd3d8" />
+                        <rect x={p.x} y={p.y} width="4.5" height="2.8" fill={p.body} />
+                      </g>
+                    ))}
+                  </g>
+
+                  <!-- Animated tiny SMD Power (red) & TX (green) LEDs -->
+                  <g>
+                    <circle cx="125.5" cy="69.5" r="5.5" fill="url(#sz-c1-led-r)" class="sz-anim sz-led-pwr" />
+                    <rect x="122.5" y="68" width="6" height="3" rx="0.5" fill="#cfd3d8" />
+                    <rect x="123.7" y="68" width="3.6" height="3" rx="0.4" fill="#ff4d3d" class="sz-anim sz-led-pwr" />
+
+                    <circle cx="125.5" cy="60.5" r="5.5" fill="url(#sz-c1-led-g)" class="sz-anim sz-led-tx" />
+                    <rect x="122.5" y="59" width="6" height="3" rx="0.5" fill="#cfd3d8" />
+                    <rect x="123.7" y="59" width="3.6" height="3" rx="0.4" fill="#4cf580" class="sz-anim sz-led-tx" />
+                  </g>
+                </svg>
+              </div>
+              <div class="mt-2 flex min-w-0 items-center justify-between gap-2 px-0.5">
+                <span class="sz-tile-title min-w-0 truncate text-[11.5px] font-medium text-foreground">
+                  ESP32 Board
+                </span>
+                <span class="shrink-0 font-mono text-[9.5px] text-white/40">
+                  WROOM-32
+                </span>
+              </div>
+            </button>
+
+            <!-- 2. MPU6050 6-AXIS IMU BREAKOUT -->
+            <button
+              type="button"
+              class="sz-hw-tile group relative flex min-w-0 cursor-pointer flex-col overflow-hidden rounded-[12px] border border-white/[0.08] bg-[#101214] p-2 text-left"
+              data-sz-comp="imu"
+              data-active="false"
+              aria-pressed="false"
+              aria-label="Inspect MPU6050 6-axis IMU breakout board"
+            >
+              <div class="relative flex h-[92px] w-full items-center justify-center overflow-hidden rounded-[8px] bg-[#07080a] p-1">
+                <svg viewBox="0 0 180 116" class="block h-full w-auto max-w-full select-none" aria-hidden="true">
+                  <defs>
+                    <radialGradient id="sz-c2-stage" cx="50%" cy="50%" r="58%">
+                      <stop offset="0%" stop-color="rgba(56,189,248,0.14)" />
+                      <stop offset="65%" stop-color="rgba(26,92,171,0.06)" />
+                      <stop offset="100%" stop-color="rgba(6,7,9,0)" />
+                    </radialGradient>
+                    <linearGradient id="sz-c2-pcb" x1="0%" y1="0%" x2="100%" y2="100%">
+                      <stop offset="0%" stop-color="#226cc7" />
+                      <stop offset="52%" stop-color="#1a5cab" />
+                      <stop offset="100%" stop-color="#104182" />
+                    </linearGradient>
+                    <linearGradient id="sz-c2-gold" x1="0%" y1="0%" x2="100%" y2="100%">
+                      <stop offset="0%" stop-color="#f3d67d" />
+                      <stop offset="100%" stop-color="#c99b38" />
+                    </linearGradient>
+                  </defs>
+
+                  <rect width="180" height="116" fill="url(#sz-c2-stage)" />
+
+                  <!-- Royal-blue GY-521 PCB -->
+                  <rect x="19.5" y="18" width="144" height="84" rx="7" fill="rgba(0,0,0,0.65)" />
+                  <rect x="18" y="16" width="144" height="84" rx="7" fill="url(#sz-c2-pcb)" stroke="#4c93eb" stroke-width="0.75" />
+
+                  <!-- Lighter blue routed copper bus traces -->
+                  <g fill="none" stroke="#317ed9" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round">
+                    {mpuPins.map((p, idx) => (
+                      <path d={`M ${p.x} 26 V ${39 + (idx % 2) * 3} L ${78 + idx * 3.4} 46`} />
+                    ))}
+                    <path d="M 48 54 H 66 L 73 57" />
+                    <path d="M 48 70 H 68 L 75 66" />
+                    <path d="M 105 63 H 116 L 122 69" />
+                    <path d="M 105 56 H 134 L 139 51" />
+                  </g>
+
+                  <!-- 4 Gold-plated corner mounting holes -->
+                  {[
+                    [28.5, 26.5], [151.5, 26.5], [28.5, 89.5], [151.5, 89.5]
+                  ].map(([hx, hy]) => (
+                    <g>
+                      <circle cx={hx} cy={hy} r="5.6" fill="url(#sz-c2-gold)" />
+                      <circle cx={hx} cy={hy} r="3" fill="#070a10" />
+                    </g>
+                  ))}
+
+                  <!-- 8-pin black header strip + 8 silver pins + white pin labels -->
+                  <rect x="44" y="20" width="92" height="7" rx="1.2" fill="#15171b" stroke="rgba(255,255,255,0.16)" stroke-width="0.45" />
+                  {mpuPins.map((p) => (
+                    <g>
+                      <circle cx={p.x} cy="23.5" r="2.7" fill="url(#sz-c2-gold)" opacity="0.72" />
+                      <rect x={p.x - 1.65} y="21.85" width="3.3" height="3.3" rx="0.4" fill="#cfd4da" />
+                      <rect x={p.x - 1.65} y="21.85" width="1.5" height="1.5" fill="#f5f8fa" />
+                      <text x={p.x} y="34" text-anchor="middle" fill="rgba(238,245,255,0.9)" font-family="var(--font-mono)" font-size="3.4" font-weight="600">
+                        {p.label}
+                      </text>
+                    </g>
+                  ))}
+
+                  <!-- Center QFN-24 MEMS sensor package + 24 metallic perimeter pins -->
+                  <g>
+                    {qfnOffsets.map((d) => (
+                      <g fill="#cfd4da">
+                        <rect x={90 + d - 0.85} y="44.2" width="1.7" height="2" />
+                        <rect x={90 + d - 0.85} y="71.8" width="1.7" height="2" />
+                        <rect x="75.2" y={59 + d - 0.85} width="2" height="1.7" />
+                        <rect x="102.8" y={59 + d - 0.85} width="2" height="1.7" />
+                      </g>
+                    ))}
+                    <rect x="77" y="46" width="26" height="26" rx="2" fill="#17191e" stroke="rgba(255,255,255,0.2)" stroke-width="0.5" />
+                    <circle cx="81" cy="50" r="1.2" fill="#5b616b" />
+                    <text x="90" y="60.5" text-anchor="middle" fill="rgba(255,255,255,0.45)" font-family="var(--font-mono)" font-size="4.2" font-weight="600">6050</text>
+                  </g>
+
+                  <!-- Subtle animated X / Y / Z motion axis reticle around QFN -->
+                  <circle cx="90" cy="59" r="18.5" fill="none" stroke="rgba(56,189,248,0.48)" stroke-width="0.85" stroke-dasharray="3 3" class="sz-anim sz-imu-spin" aria-hidden="true" />
+                  <g class="sz-anim sz-imu-reticle" aria-hidden="true">
+                    <path d="M 72 47 V 42 H 77 M 108 47 V 42 H 103 M 72 71 V 76 H 77 M 108 71 V 76 H 103" fill="none" stroke="#6ee7b7" stroke-width="1" stroke-linecap="round" />
+                  </g>
+                  <text x="111.5" y="43" fill="#7dd3fc" font-family="var(--font-mono)" font-size="4.2" font-weight="700" aria-hidden="true">X/Y/Z</text>
+
+                  <!-- Companion SOIC-8 IC -->
+                  <g>
+                    {[-4.2, -1.4, 1.4, 4.2].map((dx) => (
+                      <g fill="#cfd4da">
+                        <rect x={125 + dx - 0.7} y="64.5" width="1.4" height="2" />
+                        <rect x={125 + dx - 0.7} y="75.5" width="1.4" height="2" />
+                      </g>
+                    ))}
+                    <rect x="118" y="66.2" width="14" height="9.6" rx="1" fill="#181a1f" stroke="rgba(255,255,255,0.16)" stroke-width="0.45" />
+                  </g>
+
+                  <!-- SMD decoupling caps & resistors -->
+                  {[
+                    { x: 44, y: 52, body: '#b88b58', w: 6.5 },
+                    { x: 44, y: 68, body: '#b88b58', w: 6.5 },
+                    { x: 58, y: 59, body: '#23252a', w: 5.5 },
+                    { x: 132, y: 47, body: '#23252a', w: 5.5 },
+                    { x: 132, y: 54, body: '#b88b58', w: 5.5 },
+                    { x: 58, y: 78, body: '#cfd3d8', w: 6 }
+                  ].map((p) => (
+                    <g>
+                      <rect x={p.x - 1} y={p.y} width={p.w + 2} height="3" rx="0.4" fill="#d5d8dc" />
+                      <rect x={p.x} y={p.y} width={p.w} height="3" fill={p.body} />
+                    </g>
+                  ))}
+
+                  <!-- White silkscreen axis arrows + board markings -->
+                  <g stroke="rgba(238,245,255,0.8)" stroke-width="0.85" fill="none" stroke-linecap="round">
+                    <path d="M 30 58 V 47 M 28 49 L 30 46.5 L 32 49" />
+                    <path d="M 30 58 H 40 M 38 56 L 40.5 58 L 38 60" />
+                  </g>
+                  <text x="27.5" y="44" fill="rgba(238,245,255,0.8)" font-family="var(--font-mono)" font-size="3.8" font-weight="600">Y</text>
+                  <text x="41.5" y="60" fill="rgba(238,245,255,0.8)" font-family="var(--font-mono)" font-size="3.8" font-weight="600">X</text>
+
+                  <text x="40" y="92.5" fill="rgba(238,245,255,0.9)" font-family="var(--font-mono)" font-size="5.8" font-weight="700">MPU-6050</text>
+                  <text x="142" y="92.5" text-anchor="end" fill="rgba(238,245,255,0.72)" font-family="var(--font-mono)" font-size="4.4" font-weight="600">GY-521</text>
+                </svg>
+              </div>
+              <div class="mt-2 flex min-w-0 items-center justify-between gap-2 px-0.5">
+                <span class="sz-tile-title min-w-0 truncate text-[11.5px] font-medium text-foreground">
+                  MPU6050 IMU
+                </span>
+                <span class="shrink-0 font-mono text-[9.5px] text-white/40">
+                  GY-521
+                </span>
+              </div>
+            </button>
+
+            <!-- 3. 3.7V LIPO POUCH + KAPTON + USB-C CHARGER -->
+            <button
+              type="button"
+              class="sz-hw-tile group relative flex min-w-0 cursor-pointer flex-col overflow-hidden rounded-[12px] border border-white/[0.08] bg-[#101214] p-2 text-left"
+              data-sz-comp="power"
+              data-active="false"
+              aria-pressed="false"
+              aria-label="Inspect 3.7V LiPo pouch with Kapton tape and green USB-C charger"
+            >
+              <div class="relative flex h-[92px] w-full items-center justify-center overflow-hidden rounded-[8px] bg-[#07080a] p-1">
+                <svg viewBox="0 0 180 116" class="block h-full w-auto max-w-full select-none" aria-hidden="true">
+                  <defs>
+                    <radialGradient id="sz-c3-stage" cx="50%" cy="50%" r="58%">
+                      <stop offset="0%" stop-color="rgba(245,185,66,0.12)" />
+                      <stop offset="65%" stop-color="rgba(255,255,255,0.035)" />
+                      <stop offset="100%" stop-color="rgba(6,7,9,0)" />
+                    </radialGradient>
+                    <linearGradient id="sz-c3-foil" x1="0%" y1="0%" x2="100%" y2="85%">
+                      <stop offset="0%" stop-color="#e3e6e9" />
+                      <stop offset="32%" stop-color="#c3c8cd" />
+                      <stop offset="58%" stop-color="#eef0f2" />
+                      <stop offset="100%" stop-color="#9ca2a8" />
+                    </linearGradient>
+                    <linearGradient id="sz-c3-kapton" x1="0%" y1="0%" x2="100%" y2="0%">
+                      <stop offset="0%" stop-color="rgba(204,136,8,0.92)" />
+                      <stop offset="28%" stop-color="rgba(243,182,25,0.84)" />
+                      <stop offset="72%" stop-color="rgba(227,160,16,0.86)" />
+                      <stop offset="100%" stop-color="rgba(182,118,8,0.94)" />
+                    </linearGradient>
+                    <linearGradient id="sz-c3-pcb" x1="0%" y1="0%" x2="100%" y2="100%">
+                      <stop offset="0%" stop-color="#228a4f" />
+                      <stop offset="55%" stop-color="#1b7441" />
+                      <stop offset="100%" stop-color="#114f2b" />
+                    </linearGradient>
+                    <linearGradient id="sz-c3-metal" x1="0%" y1="0%" x2="0%" y2="100%">
+                      <stop offset="0%" stop-color="#dde1e5" />
+                      <stop offset="55%" stop-color="#adb3ba" />
+                      <stop offset="100%" stop-color="#7c828a" />
+                    </linearGradient>
+                  </defs>
+
+                  <rect width="180" height="116" fill="url(#sz-c3-stage)" />
+
+                  <!-- Brushed metallic silver foil LiPo pouch cell -->
+                  <rect x="11.5" y="25" width="88" height="70" rx="8" fill="rgba(0,0,0,0.62)" />
+                  <rect x="10" y="23" width="88" height="70" rx="8" fill="url(#sz-c3-foil)" stroke="rgba(255,255,255,0.35)" stroke-width="0.7" />
+                  <!-- Crimped pouch seam & foil crease sheen -->
+                  <rect x="13" y="26" width="82" height="64" rx="5.8" fill="none" stroke="rgba(75,82,90,0.28)" stroke-width="0.9" />
+                  <path d="M 16 32 L 74 30" stroke="rgba(255,255,255,0.65)" stroke-width="1" stroke-linecap="round" />
+                  <path d="M 16 86 L 74 87" stroke="rgba(65,72,80,0.22)" stroke-width="0.9" stroke-linecap="round" />
+
+                  <text x="17" y="51" fill="rgba(42,48,54,0.82)" font-family="var(--font-mono)" font-size="8.2" font-weight="700">Li-Po 3.7V</text>
+                  <text x="17" y="61" fill="rgba(42,48,54,0.65)" font-family="var(--font-mono)" font-size="4.6" font-weight="600">1000mAh · 3.7Wh</text>
+                  <text x="17" y="69" fill="rgba(42,48,54,0.52)" font-family="var(--font-mono)" font-size="3.9">1S RECHARGEABLE</text>
+                  <!-- Safety glyph icons -->
+                  <g stroke="rgba(42,48,54,0.55)" stroke-width="0.8" fill="none">
+                    <rect x="17.5" y="76" width="6.5" height="6.5" rx="0.8" />
+                    <path d="M 19 80.5 L 22.5 77.5" />
+                    <rect x="27" y="76" width="6.5" height="6.5" rx="0.8" />
+                    <circle cx="30.25" cy="79.25" r="1.8" />
+                  </g>
+
+                  <!-- Translucent amber Kapton tape wrapped around right tab end -->
+                  <rect x="78" y="21" width="22" height="74" rx="2.5" fill="url(#sz-c3-kapton)" stroke="#8c5b04" stroke-width="0.6" />
+                  <line x1="79" y1="22" x2="79" y2="94" stroke="rgba(130,82,4,0.65)" stroke-width="1.2" />
+                  <line x1="99" y1="22" x2="99" y2="94" stroke="rgba(130,82,4,0.65)" stroke-width="1.2" />
+                  <path d="M 81 26 L 97 40" stroke="rgba(255,244,200,0.42)" stroke-width="1.8" stroke-linecap="round" />
+
+                  <!-- Curved red (+) and black (-) silicone hook-up wires -->
+                  <path d="M 98 44 C 107 40, 111 49, 121 49.3" fill="none" stroke="#c6201d" stroke-width="3" stroke-linecap="round" />
+                  <path d="M 98 44 C 107 40, 111 49, 121 49.3" fill="none" stroke="#f26b68" stroke-width="0.85" stroke-linecap="round" opacity="0.65" />
+
+                  <path d="M 98 63 C 108 66, 110 73, 122.2 70.2" fill="none" stroke="#181a1e" stroke-width="3" stroke-linecap="round" />
+                  <path d="M 98 63 C 108 66, 110 73, 122.2 70.2" fill="none" stroke="#4f5663" stroke-width="0.8" stroke-linecap="round" opacity="0.7" />
+
+                  <!-- Green USB-C TP4056 charger PCB (slight real-world tilt matching parts-power.ts) -->
+                  <g transform="rotate(-4 140 58)">
+                    <rect x="117.5" y="35" width="46" height="50" rx="5" fill="rgba(0,0,0,0.6)" />
+                    <rect x="116" y="33" width="46" height="50" rx="5" fill="url(#sz-c3-pcb)" stroke="#38b86d" stroke-width="0.65" />
+
+                    <!-- Copper traces -->
+                    <g fill="none" stroke="#2d995c" stroke-width="1" stroke-linecap="round">
+                      <path d="M 122 48 H 131" />
+                      <path d="M 122 69 H 132 L 136 63" />
+                      <path d="M 145 55 H 154" />
+                    </g>
+
+                    <!-- Gold B+ / B- solder pads + solder blobs -->
+                    <circle cx="121.5" cy="48" r="3" fill="#e1ba57" />
+                    <circle cx="121.5" cy="48" r="1.5" fill="#d0d4d9" />
+                    <circle cx="121.5" cy="69" r="3" fill="#e1ba57" />
+                    <circle cx="121.5" cy="69" r="1.5" fill="#d0d4d9" />
+
+                    <!-- TP4056 QFN charger IC -->
+                    {[-4, -1.3, 1.3, 4].map((d) => (
+                      <g fill="#cfd4da">
+                        <rect x={137 + d - 0.65} y="49.5" width="1.3" height="1.6" />
+                        <rect x={137 + d - 0.65} y="64.9" width="1.3" height="1.6" />
+                      </g>
+                    ))}
+                    <rect x="130" y="51" width="14" height="14" rx="1.3" fill="#181a1f" stroke="rgba(255,255,255,0.16)" stroke-width="0.4" />
+                    <text x="137" y="42" text-anchor="middle" fill="rgba(236,250,240,0.88)" font-family="var(--font-mono)" font-size="3.9" font-weight="700">TP4056</text>
+
+                    <!-- SMD caps/resistors -->
+                    <rect x="128" y="72" width="6" height="2.6" rx="0.4" fill="#c7a06a" />
+                    <rect x="137" y="72" width="6" height="2.6" rx="0.4" fill="#1f2126" />
+
+                    <!-- Silver USB-C receptacle on right edge -->
+                    <rect x="152" y="46" width="19" height="24" rx="2.5" fill="url(#sz-c3-metal)" stroke="rgba(255,255,255,0.35)" stroke-width="0.5" />
+                    <rect x="168.4" y="49.5" width="2.4" height="17" rx="1.1" fill="#0d0f11" />
+                    <rect x="169.3" y="52.5" width="1.3" height="11" fill="#6b7179" />
+
+                    <!-- Animated Red & Green Charging Status LEDs -->
+                    <circle cx="147.5" cy="40" r="2.2" fill="#ff4d3d" class="sz-anim sz-led-chg-r" />
+                    <circle cx="147.5" cy="76" r="2.2" fill="#46f27d" class="sz-anim sz-led-chg-g" />
+                  </g>
+                </svg>
+              </div>
+              <div class="mt-2 flex min-w-0 items-center justify-between gap-2 px-0.5">
+                <span class="sz-tile-title min-w-0 truncate text-[11.5px] font-medium text-foreground">
+                  3.7V LiPo &amp; Charger
+                </span>
+                <span class="shrink-0 font-mono text-[9.5px] text-white/40">
+                  TP4056
+                </span>
+              </div>
+            </button>
+
+            <!-- 4. ACOUSTIC BUZZER / HAPTIC + BLUE USB-C DRIVER -->
+            <button
+              type="button"
+              class="sz-hw-tile group relative flex min-w-0 cursor-pointer flex-col overflow-hidden rounded-[12px] border border-white/[0.08] bg-[#101214] p-2 text-left"
+              data-sz-comp="siren"
+              data-active="false"
+              aria-pressed="false"
+              aria-label="Inspect Acoustic Buzzer and Blue USB-C trigger board"
+            >
+              <div class="relative flex h-[92px] w-full items-center justify-center overflow-hidden rounded-[8px] bg-[#07080a] p-1">
+                <svg viewBox="0 0 180 116" class="block h-full w-auto max-w-full select-none" aria-hidden="true">
+                  <defs>
+                    <radialGradient id="sz-c4-stage" cx="50%" cy="50%" r="58%">
+                      <stop offset="0%" stop-color="rgba(251,113,133,0.12)" />
+                      <stop offset="65%" stop-color="rgba(255,255,255,0.035)" />
+                      <stop offset="100%" stop-color="rgba(6,7,9,0)" />
+                    </radialGradient>
+                    <radialGradient id="sz-c4-buzzer" cx="38%" cy="34%" r="68%">
+                      <stop offset="0%" stop-color="#2e3239" />
+                      <stop offset="52%" stop-color="#191b20" />
+                      <stop offset="100%" stop-color="#0d0e11" />
+                    </radialGradient>
+                    <linearGradient id="sz-c4-pcb" x1="0%" y1="0%" x2="100%" y2="100%">
+                      <stop offset="0%" stop-color="#1c64bd" />
+                      <stop offset="55%" stop-color="#1657a6" />
+                      <stop offset="100%" stop-color="#0d3973" />
+                    </linearGradient>
+                    <linearGradient id="sz-c4-metal" x1="0%" y1="0%" x2="0%" y2="100%">
+                      <stop offset="0%" stop-color="#dde1e5" />
+                      <stop offset="55%" stop-color="#adb3ba" />
+                      <stop offset="100%" stop-color="#7c828a" />
+                    </linearGradient>
+                  </defs>
+
+                  <rect width="180" height="116" fill="url(#sz-c4-stage)" />
+
+                  <!-- Side mounting ear tab with screw hole (front-left matching 3D assembly) -->
+                  <g transform="rotate(142 46 58)">
+                    <rect x="64" y="50" width="22" height="16" rx="6" fill="#17191d" stroke="rgba(255,255,255,0.18)" stroke-width="0.65" />
+                    <circle cx="79" cy="58" r="3.4" fill="#060709" stroke="rgba(255,255,255,0.18)" stroke-width="0.5" />
+                  </g>
+
+                  <!-- Wire strain-relief grommet on right side of cylinder -->
+                  <rect x="69" y="51" width="8.5" height="14" rx="2" fill="#15171b" stroke="rgba(255,255,255,0.14)" stroke-width="0.5" />
+
+                  <!-- Matte-black cylindrical buzzer/vibration housing -->
+                  <circle cx="47" cy="60" r="26.5" fill="rgba(0,0,0,0.65)" />
+                  <circle cx="46" cy="58" r="26.5" fill="url(#sz-c4-buzzer)" stroke="rgba(255,255,255,0.22)" stroke-width="0.75" />
+                  <circle cx="46" cy="58" r="22.8" fill="none" stroke="rgba(255,255,255,0.06)" stroke-width="0.6" />
+                  <!-- Embossed concentric ring + center circular sound port -->
+                  <circle cx="46" cy="58" r="10.2" fill="none" stroke="#363a44" stroke-width="1.4" />
+                  <circle cx="46" cy="58" r="6.4" fill="#050608" stroke="rgba(255,255,255,0.15)" stroke-width="0.55" />
+                  <!-- Embossed + polarity mark -->
+                  <circle cx="59.5" cy="49.5" r="3.8" fill="none" stroke="#3b3f4a" stroke-width="0.85" />
+                  <path d="M 57.6 49.5 H 61.4 M 59.5 47.6 V 51.4" stroke="#626876" stroke-width="0.9" stroke-linecap="round" />
+
+                  <!-- Subtle animated acoustic ripple radiating from center sound port -->
+                  <circle cx="46" cy="58" r="12" fill="none" stroke="#fb7185" stroke-width="1" class="sz-anim sz-buzzer-ripple-1" />
+                  <circle cx="46" cy="58" r="16" fill="none" stroke="#f5b942" stroke-width="0.9" class="sz-anim sz-buzzer-ripple-2" />
+
+                  <!-- Drooping red (+) & black (-) wires to blue trigger PCB -->
+                  <path d="M 76 55 C 88 50, 102 48, 119 50" fill="none" stroke="#c6201d" stroke-width="2.6" stroke-linecap="round" />
+                  <path d="M 76 55 C 88 50, 102 48, 119 50" fill="none" stroke="#f26b68" stroke-width="0.75" stroke-linecap="round" opacity="0.6" />
+                  <path d="M 76 62 C 89 67, 103 71, 120 69" fill="none" stroke="#181a1e" stroke-width="2.6" stroke-linecap="round" />
+                  <path d="M 76 62 C 89 67, 103 71, 120 69" fill="none" stroke="#525866" stroke-width="0.75" stroke-linecap="round" opacity="0.7" />
+
+                  <!-- Blue USB-C trigger PCB -->
+                  <g transform="rotate(-3 139 58)">
+                    <rect x="115.5" y="35" width="46" height="50" rx="5" fill="rgba(0,0,0,0.62)" />
+                    <rect x="114" y="33" width="46" height="50" rx="5" fill="url(#sz-c4-pcb)" stroke="#3e8ae6" stroke-width="0.65" />
+
+                    <!-- 4 gold corner mounting holes -->
+                    {[
+                      [120.5, 39.5], [153.5, 39.5], [120.5, 76.5], [153.5, 76.5]
+                    ].map(([cx, cy]) => (
+                      <g>
+                        <circle cx={cx} cy={cy} r="2.8" fill="#dfb64f" />
+                        <circle cx={cx} cy={cy} r="1.4" fill="#08162b" />
+                      </g>
+                    ))}
+
+                    <!-- Wire solder pads -->
+                    <circle cx="119.5" cy="49" r="2.4" fill="#dfb64f" />
+                    <circle cx="119.5" cy="49" r="1.2" fill="#d0d4d9" />
+                    <circle cx="119.5" cy="68" r="2.4" fill="#dfb64f" />
+                    <circle cx="119.5" cy="68" r="1.2" fill="#d0d4d9" />
+
+                    <!-- QFN controller IC -->
+                    {[-4.4, -2.2, 0, 2.2, 4.4].map((d) => (
+                      <g fill="#cfd4da">
+                        <rect x={135 + d - 0.55} y="49" width="1.1" height="1.6" />
+                        <rect x={135 + d - 0.55} y="65.4" width="1.1" height="1.6" />
+                        <rect x="125.9" y={58 + d - 0.55} width="1.6" height="1.1" />
+                        <rect x="142.5" y={58 + d - 0.55} width="1.6" height="1.1" />
+                      </g>
+                    ))}
+                    <rect x="127.5" y="50.5" width="15" height="15" rx="1.3" fill="#181a1f" stroke="rgba(255,255,255,0.16)" stroke-width="0.4" />
+                    <text x="135" y="42" text-anchor="middle" fill="rgba(234,242,255,0.85)" font-family="var(--font-mono)" font-size="3.8" font-weight="700">USB-C</text>
+
+                    <!-- Silver USB-C receptacle -->
+                    <rect x="150" y="46" width="19" height="24" rx="2.5" fill="url(#sz-c4-metal)" stroke="rgba(255,255,255,0.35)" stroke-width="0.5" />
+                    <rect x="166.4" y="49.5" width="2.4" height="17" rx="1.1" fill="#0d0f11" />
+                    <rect x="167.3" y="52.5" width="1.3" height="11" fill="#6b7179" />
+
+                    <!-- Animated tiny red trigger LED -->
+                    <circle cx="135" cy="74.5" r="2.1" fill="#ff4d42" class="sz-anim sz-led-trig" />
+                  </g>
+                </svg>
+              </div>
+              <div class="mt-2 flex min-w-0 items-center justify-between gap-2 px-0.5">
+                <span class="sz-tile-title min-w-0 truncate text-[11.5px] font-medium text-foreground">
+                  Acoustic Buzzer
+                </span>
+                <span class="shrink-0 font-mono text-[9.5px] text-white/40">
+                  Haptic
+                </span>
+              </div>
+            </button>
+
+            <!-- 5. CREAM MOLDED TOP & BOTTOM SHELL -->
+            <button
+              type="button"
+              class="sz-hw-tile group relative flex min-w-0 cursor-pointer flex-col overflow-hidden rounded-[12px] border border-white/[0.08] bg-[#101214] p-2 text-left"
+              data-sz-comp="shell"
+              data-active="false"
+              aria-pressed="false"
+              aria-label="Inspect Cream Molded Top and Bottom Shell with RGB LEDs and Speaker Grille"
+            >
+              <div class="relative flex h-[92px] w-full items-center justify-center overflow-hidden rounded-[8px] bg-[#07080a] p-1">
+                <svg viewBox="0 0 180 116" class="block h-full w-auto max-w-full select-none" aria-hidden="true">
+                  <defs>
+                    <radialGradient id="sz-c5-stage" cx="50%" cy="50%" r="58%">
+                      <stop offset="0%" stop-color="rgba(233,228,216,0.12)" />
+                      <stop offset="65%" stop-color="rgba(255,255,255,0.03)" />
+                      <stop offset="100%" stop-color="rgba(6,7,9,0)" />
+                    </radialGradient>
+                    <linearGradient id="sz-c5-cream" x1="0%" y1="0%" x2="100%" y2="100%">
+                      <stop offset="0%" stop-color="#f3efe6" />
+                      <stop offset="52%" stop-color="#e8e2d5" />
+                      <stop offset="100%" stop-color="#cfc8b8" />
+                    </linearGradient>
+                    <linearGradient id="sz-c5-bottom" x1="0%" y1="0%" x2="100%" y2="100%">
+                      <stop offset="0%" stop-color="#d5cebe" />
+                      <stop offset="100%" stop-color="#b4ac9b" />
+                    </linearGradient>
+                    <radialGradient id="sz-c5-btn" cx="40%" cy="35%" r="65%">
+                      <stop offset="0%" stop-color="#faf8f3" />
+                      <stop offset="65%" stop-color="#ede8dc" />
+                      <stop offset="100%" stop-color="#d8d1c2" />
+                    </radialGradient>
+                    <radialGradient id="sz-c5-led-r" cx="35%" cy="32%" r="65%">
+                      <stop offset="0%" stop-color="#ff9d94" />
+                      <stop offset="45%" stop-color="#ff2a16" />
+                      <stop offset="100%" stop-color="#8c1106" />
+                    </radialGradient>
+                    <radialGradient id="sz-c5-led-a" cx="35%" cy="32%" r="65%">
+                      <stop offset="0%" stop-color="#ffe694" />
+                      <stop offset="45%" stop-color="#ffab00" />
+                      <stop offset="100%" stop-color="#8c5c00" />
+                    </radialGradient>
+                    <radialGradient id="sz-c5-led-g" cx="35%" cy="32%" r="65%">
+                      <stop offset="0%" stop-color="#a6ffbf" />
+                      <stop offset="45%" stop-color="#27e65c" />
+                      <stop offset="100%" stop-color="#0b7a2a" />
+                    </radialGradient>
+                  </defs>
+
+                  <rect width="180" height="116" fill="url(#sz-c5-stage)" />
+
+                  <!-- Bottom molded tray peeking down-left -->
+                  <rect x="36" y="21" width="88" height="86" rx="14" fill="url(#sz-c5-bottom)" stroke="#8f8878" stroke-width="0.9" />
+                  <!-- Strap slot detail on bottom shell wall -->
+                  <rect x="34.5" y="72" width="3" height="16" rx="1.2" fill="#16150f" stroke="#c7bfb0" stroke-width="0.5" />
+
+                  <!-- Top molded cream rounded-square shell -->
+                  <rect x="49.5" y="12" width="90" height="88" rx="14" fill="rgba(0,0,0,0.45)" />
+                  <rect x="48" y="10" width="90" height="88" rx="14" fill="url(#sz-c5-cream)" stroke="#b3ab9a" stroke-width="0.85" />
+                  <rect x="50.5" y="12.5" width="85" height="83" rx="12" fill="none" stroke="rgba(255,255,255,0.45)" stroke-width="0.7" />
+
+                  <!-- Left-edge USB-C slot + slider pill detail (matches parts-shell.ts) -->
+                  <rect x="45.5" y="42" width="3.5" height="13" rx="1.2" fill="#16150f" />
+                  <rect x="45" y="45" width="1.8" height="7" fill="#6d7278" />
+                  <rect x="45.8" y="59" width="3.2" height="8.5" rx="1.2" fill="#8f8878" />
+                  <rect x="45.2" y="61" width="2" height="4" rx="0.8" fill="#cfc8b8" />
+
+                  <!-- Large centered circular tactile panic/aura button -->
+                  <circle cx="93" cy="56" r="18.2" fill="#8f8878" />
+                  <circle cx="93" cy="56" r="16.4" fill="url(#sz-c5-btn)" stroke="#d2cab9" stroke-width="0.6" />
+                  <circle cx="93" cy="56" r="12.2" fill="none" stroke="#cfc8b8" stroke-width="0.85" />
+
+                  <!-- 3 Realistic beveled dome status LEDs (Red, Amber, Green) -->
+                  <g>
+                    <circle cx="79" cy="25" r="4.6" fill="#8f8878" />
+                    <circle cx="79" cy="25" r="3.6" fill="url(#sz-c5-led-r)" class="sz-anim sz-shell-led-1" />
+                    <circle cx="77.9" cy="23.9" r="0.9" fill="rgba(255,255,255,0.72)" />
+
+                    <circle cx="93" cy="25" r="4.6" fill="#8f8878" />
+                    <circle cx="93" cy="25" r="3.6" fill="url(#sz-c5-led-a)" class="sz-anim sz-shell-led-2" />
+                    <circle cx="91.9" cy="23.9" r="0.9" fill="rgba(255,255,255,0.72)" />
+
+                    <circle cx="107" cy="25" r="4.6" fill="#8f8878" />
+                    <circle cx="107" cy="25" r="3.6" fill="url(#sz-c5-led-g)" class="sz-anim sz-shell-led-3" />
+                    <circle cx="105.9" cy="23.9" r="0.9" fill="rgba(255,255,255,0.72)" />
+                  </g>
+
+                  <!-- 10-hole staggered speaker grille (4 + 3 + 3 bottom-right) -->
+                  <g>
+                    {shellGrille.map(([gx, gy]) => (
+                      <g>
+                        <circle cx={gx} cy={gy} r="2.1" fill="#c7bfb0" />
+                        <circle cx={gx} cy={gy} r="1.45" fill="#16150f" />
+                      </g>
+                    ))}
+                  </g>
+                </svg>
+              </div>
+              <div class="mt-2 flex min-w-0 items-center justify-between gap-2 px-0.5">
+                <span class="sz-tile-title min-w-0 truncate text-[11.5px] font-medium text-foreground">
+                  Cream Enclosure
+                </span>
+                <span class="shrink-0 font-mono text-[9.5px] text-white/40">
+                  RGB · Btn
+                </span>
+              </div>
+            </button>
+
+            <!-- 6. WOVEN BLACK ARMBAND STRAP + OFFLINE QR TAG -->
+            <button
+              type="button"
+              class="sz-hw-tile group relative flex min-w-0 cursor-pointer flex-col overflow-hidden rounded-[12px] border border-white/[0.08] bg-[#101214] p-2 text-left"
+              data-sz-comp="strap"
+              data-active="false"
+              aria-pressed="false"
+              aria-label="Inspect Woven Black Armband Strap and Offline QR Emergency Tag"
+            >
+              <div class="relative flex h-[92px] w-full items-center justify-center overflow-hidden rounded-[8px] bg-[#07080a] p-1">
+                <svg viewBox="0 0 180 116" class="block h-full w-auto max-w-full select-none" aria-hidden="true">
+                  <defs>
+                    <radialGradient id="sz-c6-stage" cx="50%" cy="50%" r="58%">
+                      <stop offset="0%" stop-color="rgba(255,255,255,0.08)" />
+                      <stop offset="68%" stop-color="rgba(255,255,255,0.025)" />
+                      <stop offset="100%" stop-color="rgba(6,7,9,0)" />
+                    </radialGradient>
+                    <!-- Nylon micro-weave pattern matching makeWeaveTexture('strap') -->
+                    <pattern id="sz-c6-weave" width="8" height="8" patternUnits="userSpaceOnUse">
+                      <rect width="8" height="8" fill="#131518" />
+                      <rect x="0.5" y="0.6" width="3" height="2.6" rx="0.7" fill="#2c3037" />
+                      <rect x="1" y="1" width="1.8" height="0.7" fill="#515864" opacity="0.55" />
+                      <rect x="4.5" y="1.4" width="2.8" height="1.8" rx="0.5" fill="#22262c" />
+                      <rect x="0.6" y="5.2" width="2.8" height="1.8" rx="0.5" fill="#22262c" />
+                      <rect x="4.4" y="4.5" width="3" height="2.6" rx="0.7" fill="#2e333a" />
+                      <rect x="4.9" y="4.9" width="1.8" height="0.7" fill="#515864" opacity="0.55" />
+                    </pattern>
+                    <!-- Denser hook-and-loop fold weave matching makeWeaveTexture('fold') -->
+                    <pattern id="sz-c6-fold" width="6" height="6" patternUnits="userSpaceOnUse">
+                      <rect width="6" height="6" fill="#0f1114" />
+                      <rect x="0.4" y="0.5" width="2.2" height="2" rx="0.5" fill="#252930" />
+                      <rect x="3.4" y="1" width="2" height="1.4" rx="0.4" fill="#1d2026" />
+                      <rect x="0.5" y="3.8" width="2" height="1.4" rx="0.4" fill="#1d2026" />
+                      <rect x="3.3" y="3.3" width="2.2" height="2" rx="0.5" fill="#272b32" />
+                    </pattern>
+                  </defs>
+
+                  <rect width="180" height="116" fill="url(#sz-c6-stage)" />
+
+                  <!-- Back band loop arc behind main strap -->
+                  <path d="M 26 36 C 32 18, 148 18, 154 36" fill="none" stroke="#181b20" stroke-width="11" stroke-linecap="round" />
+                  <path d="M 26 36 C 32 18, 148 18, 154 36" fill="none" stroke="rgba(255,255,255,0.12)" stroke-width="11.5" stroke-linecap="round" opacity="0.25" />
+
+                  <!-- Main woven charcoal/black hook-and-loop strap -->
+                  <rect x="12" y="34" width="156" height="54" rx="5" fill="rgba(0,0,0,0.65)" />
+                  <rect x="11" y="32" width="156" height="54" rx="5" fill="url(#sz-c6-weave)" stroke="rgba(255,255,255,0.22)" stroke-width="0.7" />
+                  <!-- Woven binding edge bands + top/bottom stitched seams -->
+                  <rect x="11.5" y="32.5" width="155" height="4" rx="2" fill="rgba(8,9,11,0.72)" />
+                  <rect x="11.5" y="81.5" width="155" height="4" rx="2" fill="rgba(8,9,11,0.72)" />
+                  <line x1="15" y1="36.5" x2="163" y2="36.5" stroke="rgba(255,255,255,0.2)" stroke-width="0.6" stroke-dasharray="2.5 2" />
+                  <line x1="15" y1="81.5" x2="163" y2="81.5" stroke="rgba(255,255,255,0.2)" stroke-width="0.6" stroke-dasharray="2.5 2" />
+
+                  <!-- Overlapping folded Velcro end on the left side -->
+                  <rect x="15.5" y="30" width="40" height="58" rx="4" fill="rgba(0,0,0,0.55)" />
+                  <rect x="14" y="29" width="40" height="58" rx="4" fill="url(#sz-c6-fold)" stroke="rgba(255,255,255,0.24)" stroke-width="0.7" />
+                  <line x1="50" y1="33" x2="50" y2="83" stroke="rgba(255,255,255,0.24)" stroke-width="0.7" stroke-dasharray="2.2 1.8" />
+
+                  <!-- Printed matte emergency tag with Offline QR matrix + Amharic line -->
+                  <rect x="60" y="37" width="100" height="44" rx="4" fill="#121417" stroke="rgba(255,255,255,0.22)" stroke-width="0.7" />
+                  <!-- Corner stitch tacks -->
+                  <line x1="62.5" y1="40" x2="62.5" y2="45" stroke="rgba(255,255,255,0.3)" stroke-width="0.7" />
+                  <line x1="62.5" y1="73" x2="62.5" y2="78" stroke="rgba(255,255,255,0.3)" stroke-width="0.7" />
+                  <line x1="157.5" y1="40" x2="157.5" y2="45" stroke="rgba(255,255,255,0.3)" stroke-width="0.7" />
+                  <line x1="157.5" y1="73" x2="157.5" y2="78" stroke="rgba(255,255,255,0.3)" stroke-width="0.7" />
+
+                  <!-- White matte scannable Offline QR matrix -->
+                  <rect x="65" y="42" width="34" height="34" rx="2" fill="#f5f5f4" />
+                  <g fill="#0c0d0f">
+                    {qrCells.map((c) => (
+                      <rect x={c.x} y={c.y} width="2.25" height="2.25" />
+                    ))}
+                  </g>
+
+                  <!-- Amharic emergency line + offline badge -->
+                  <text x="104" y="54" fill="#fafafa" font-size="9.2" font-weight="700">አማ · SOS</text>
+                  <text x="104" y="63" fill="#6ee7b7" font-family="var(--font-mono)" font-size="4.6" font-weight="600">OFFLINE QR ID</text>
+                  <line x1="104" y1="67" x2="154" y2="67" stroke="rgba(255,255,255,0.16)" stroke-width="0.6" />
+                  <text x="104" y="74.5" fill="rgba(255,255,255,0.62)" font-family="var(--font-mono)" font-size="4.1">NO BATTERY NEEDED</text>
+                </svg>
+              </div>
+              <div class="mt-2 flex min-w-0 items-center justify-between gap-2 px-0.5">
+                <span class="sz-tile-title min-w-0 truncate text-[11.5px] font-medium text-foreground">
+                  Woven Strap
+                </span>
+                <span class="shrink-0 font-mono text-[9.5px] text-white/40">
+                  Offline QR
+                </span>
+              </div>
+            </button>
+          </div>
+        </div>
+
+        <!-- ================================================================
+             MODE 2: ANIMATED CARE LOOP SVG (BEFORE -> DURING -> AFTER)
+             ================================================================ -->
+        <div data-sz-pane="care" hidden class="seizure-pane-in space-y-4">
+          <!-- Animated Care Pipeline SVG (click any stage directly) -->
+          <div class="overflow-hidden rounded-[12px] border border-white/[0.08] bg-[#07080a]">
+            <svg
+              id="sz-care-svg"
+              data-stage="before"
+              data-armed="false"
+              viewBox="0 0 460 186"
+              class="block h-auto w-full select-none"
+              role="img"
+              aria-label="Interactive animated seizure care loop from pre-aura to active alert and post-recovery"
+            >
+              <defs>
+                <pattern id="sz-care-grid" width="16" height="16" patternUnits="userSpaceOnUse">
+                  <circle cx="0" cy="0" r="0.65" fill="rgba(255,255,255,0.07)" />
+                </pattern>
+              </defs>
+              <rect width="460" height="186" fill="url(#sz-care-grid)" />
+
+              <!-- Forward Pipeline Traces -->
+              <g aria-hidden="true">
+                <path d="M 142 64 H 166" fill="none" stroke="rgba(52,211,153,0.28)" stroke-width="1.8" />
+                <path d="M 142 64 H 166" fill="none" stroke="#34d399" stroke-width="2" stroke-dasharray="4 6" stroke-linecap="round" class="sz-anim sz-flow-right" />
+                <polygon points="164,61 169,64 164,67" fill="#34d399" />
+
+                <path d="M 294 64 H 318" fill="none" stroke="rgba(245,185,66,0.28)" stroke-width="1.8" />
+                <path d="M 294 64 H 318" fill="none" stroke="#f5b942" stroke-width="2" stroke-dasharray="4 6" stroke-linecap="round" class="sz-anim sz-flow-right" />
+                <polygon points="316,61 321,64 316,67" fill="#f5b942" />
+
+                <!-- Bottom Retraining & Clinical Feedback Arc -->
+                <path d="M 382 118 C 382 164, 78 164, 78 118" fill="none" stroke="rgba(56,189,248,0.22)" stroke-width="1.4" />
+                <path d="M 382 118 C 382 164, 78 164, 78 118" fill="none" stroke="#38bdf8" stroke-width="1.8" stroke-dasharray="5 13" stroke-linecap="round" class="sz-anim sz-loop-flow" />
+                <polygon points="75,121 78,115 81,121" fill="#38bdf8" />
+                <rect x="96" y="152" width="268" height="19" rx="9.5" fill="#0d1014" stroke="rgba(56,189,248,0.28)" stroke-width="0.9" />
+                <text x="230" y="164.5" text-anchor="middle" fill="#bae6fd" font-family="var(--font-mono)" font-size="7.2" letter-spacing="0.05em">
+                  ETH. CALENDAR · PDF / TELEGRAM · FALSE-ALARM RETRAIN
+                </text>
+              </g>
+
+              <!-- STAGE 01: BEFORE (PRE-AURA & READINESS) -->
+              <g
+                class="sz-care-node"
+                data-sz-stage="before"
+                data-active="true"
+                role="button"
+                tabindex="0"
+                aria-label="Inspect Stage 1: Before seizure pre-aura and readiness checks"
+              >
+                <rect class="sz-stage-box" x="14" y="14" width="128" height="100" rx="10" fill="#0e1211" stroke="#34d399" stroke-width="1.35" />
+                <text x="24" y="30" fill="#6ee7b7" font-family="var(--font-mono)" font-size="7.5" font-weight="600">01 · BEFORE</text>
+                <!-- Animated readiness radar rings -->
+                <circle cx="78" cy="64" r="18" fill="none" stroke="rgba(52,211,153,0.2)" stroke-width="1" />
+                <circle class="sz-care-radar sz-anim sz-radar-ring" cx="78" cy="64" r="18" fill="none" stroke="#34d399" stroke-width="1.3" />
+                <circle class="sz-care-core" cx="78" cy="64" r="9" fill="rgba(52,211,153,0.16)" stroke="#34d399" stroke-width="1.1" />
+                <path d="M 74.5 64 L 77.2 66.8 L 82.2 61.5" fill="none" stroke="#6ee7b7" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" />
+                <text x="78" y="96" text-anchor="middle" fill="#fafafa" font-size="9.5" font-weight="600">Pre-Aura &amp; Ready</text>
+                <text x="78" y="107" text-anchor="middle" fill="rgba(255,255,255,0.52)" font-family="var(--font-mono)" font-size="6.8">BAT · GPS · SMS CHK</text>
+              </g>
+
+              <!-- STAGE 02: DURING (ADAPTIVE SMS + BYSTANDER) -->
+              <g
+                class="sz-care-node"
+                data-sz-stage="during"
+                data-active="false"
+              aria-pressed="false"
+                role="button"
+                tabindex="0"
+                aria-label="Inspect Stage 2: During seizure adaptive family SMS and GPS alert"
+              >
+                <rect class="sz-stage-box" x="166" y="14" width="128" height="100" rx="10" fill="#0e1012" stroke="rgba(255,255,255,0.12)" stroke-width="1" />
+                <text x="176" y="30" fill="#fcd34d" font-family="var(--font-mono)" font-size="7.5" font-weight="600">02 · DURING</text>
+                <!-- Radiating GSM tower icon -->
+                <circle cx="230" cy="64" r="5" fill="#f5b942" />
+                <circle cx="230" cy="64" r="12" fill="none" stroke="#f5b942" stroke-width="1.2" class="sz-anim sz-arc-1" />
+                <circle cx="230" cy="64" r="20" fill="none" stroke="#fb7185" stroke-width="1.1" class="sz-anim sz-arc-2" />
+                <text x="230" y="96" text-anchor="middle" fill="#fafafa" font-size="9.5" font-weight="600">Smart Escalation</text>
+                <text x="230" y="107" text-anchor="middle" fill="rgba(255,255,255,0.52)" font-family="var(--font-mono)" font-size="6.8">OFFLINE SMS + GPS</text>
+              </g>
+
+              <!-- STAGE 03: AFTER (RECOVERY + 30M GUARD) -->
+              <g
+                class="sz-care-node"
+                data-sz-stage="after"
+                data-active="false"
+              aria-pressed="false"
+                role="button"
+                tabindex="0"
+                aria-label="Inspect Stage 3: After seizure calm recovery screen and 30-minute wandering guard"
+              >
+                <rect class="sz-stage-box" x="318" y="14" width="128" height="100" rx="10" fill="#0e1012" stroke="rgba(255,255,255,0.12)" stroke-width="1" />
+                <text x="328" y="30" fill="#7dd3fc" font-family="var(--font-mono)" font-size="7.5" font-weight="600">03 · AFTER</text>
+                <!-- Calm breathing sine wave inside geofence ring -->
+                <circle cx="382" cy="64" r="19" fill="none" stroke="rgba(56,189,248,0.28)" stroke-width="1" stroke-dasharray="3 2.5" />
+                <path d="M 366 64 Q 374 52, 382 64 T 398 64" fill="none" stroke="#38bdf8" stroke-width="1.6" stroke-linecap="round" class="sz-anim sz-breathe-wave" />
+                <text x="382" y="96" text-anchor="middle" fill="#fafafa" font-size="9.5" font-weight="600">Recovery &amp; Guard</text>
+                <text x="382" y="107" text-anchor="middle" fill="rgba(255,255,255,0.52)" font-family="var(--font-mono)" font-size="6.8">30M WANDER GUARD</text>
+              </g>
+            </svg>
+          </div>
+
+          <!-- Stage Detail 1: BEFORE (Flat hairline layout, zero nested card clutter) -->
+          <div data-sz-care-sub="before" class="space-y-3 border-t border-white/[0.08] pt-3.5">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h4 class="text-[13px] font-medium text-foreground">Pre-seizure trigger &amp; readiness</h4>
+                <p id="sz-aura-out" class="mt-0.5 text-xs text-white/55">
+                  Arms alerts early for non-convulsive seizures and prompts sitting somewhere safe.
+                </p>
+              </div>
+              <button
+                type="button"
+                id="sz-aura-btn"
+                data-armed="false"
+                class="shrink-0 cursor-pointer rounded-full border border-white/15 bg-white/[0.05] px-3 py-1.5 text-[11px] font-medium text-foreground transition-colors hover:bg-white/[0.1] data-[armed=true]:border-amber-300 data-[armed=true]:bg-amber-400 data-[armed=true]:text-[#161006]"
+              >
+                &ldquo;I feel it coming&rdquo;
+              </button>
+            </div>
+            <div class="grid grid-cols-4 divide-x divide-white/[0.08] rounded-[10px] border border-white/[0.08] bg-[#101214] py-2 font-mono text-[10px]">
+              <div class="flex flex-col items-center px-1.5">
+                <span class="font-semibold text-emerald-400 tabular-nums">94%</span>
+                <span class="mt-0.5 text-[9px] text-white/45">Battery</span>
+              </div>
+              <div class="flex flex-col items-center px-1.5">
+                <span class="font-semibold text-emerald-400">Locked</span>
+                <span class="mt-0.5 text-[9px] text-white/45">GPS Fix</span>
+              </div>
+              <div class="flex flex-col items-center px-1.5">
+                <span class="font-semibold text-emerald-400">OK</span>
+                <span class="mt-0.5 text-[9px] text-white/45">SMS Credit</span>
+              </div>
+              <div class="flex flex-col items-center px-1.5">
+                <span class="font-semibold text-amber-300">Active</span>
+                <span class="mt-0.5 text-[9px] text-white/45">Bad-Day</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Stage Detail 2: DURING -->
+          <div data-sz-care-sub="during" hidden class="space-y-3 border-t border-white/[0.08] pt-3.5">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <h4 class="text-[13px] font-medium text-foreground">Risk-adaptive family alerts</h4>
+              <div class="flex items-center gap-1 rounded-[8px] border border-white/[0.09] bg-[#101214] p-0.5 text-[11px]">
+                <button type="button" data-sz-risk="home" data-active="true" class="sz-risk-btn cursor-pointer rounded-[6px] bg-white/[0.1] px-2.5 py-1 font-medium text-foreground">
+                  At Home
+                </button>
+                <button type="button" data-sz-risk="danger" data-active="false" class="sz-risk-btn cursor-pointer rounded-[6px] px-2.5 py-1 text-white/50 hover:text-foreground">
+                  High-Risk Place
+                </button>
+              </div>
+            </div>
+            <!-- SVG Escalation Ladder -->
+            <svg id="sz-esc-svg" data-risk="home" viewBox="0 0 420 56" class="block h-auto w-full" aria-label="Family escalation sequence">
+              <path d="M 108 26 H 152" stroke="rgba(255,255,255,0.16)" stroke-width="1.6" />
+              <path d="M 108 26 H 152" stroke="#f5b942" stroke-width="1.8" stroke-dasharray="4 6" class="sz-anim sz-flow-right" />
+              <path d="M 268 26 H 312" stroke="rgba(255,255,255,0.16)" stroke-width="1.6" />
+              <path d="M 268 26 H 312" stroke="#fb7185" stroke-width="1.8" stroke-dasharray="4 6" class="sz-anim sz-flow-right" />
+
+              <g class="sz-esc-step sz-esc-1">
+                <rect x="6" y="8" width="102" height="36" rx="8" fill="#131618" stroke="#f5b942" stroke-width="1.2" />
+                <text x="57" y="23" text-anchor="middle" fill="#fafafa" font-size="9" font-weight="600">1. Nearest Family</text>
+                <text x="57" y="35" text-anchor="middle" fill="#fcd34d" font-family="var(--font-mono)" font-size="7">SMS + GPS</text>
+              </g>
+              <g class="sz-esc-step sz-esc-2">
+                <rect x="154" y="8" width="112" height="36" rx="8" fill="#131618" stroke="rgba(255,255,255,0.16)" stroke-width="1" />
+                <text x="210" y="23" text-anchor="middle" fill="#fafafa" font-size="9" font-weight="600">2. Next Contact</text>
+                <text x="210" y="35" text-anchor="middle" fill="rgba(255,255,255,0.55)" font-family="var(--font-mono)" font-size="7">IF NO REPLY</text>
+              </g>
+              <g class="sz-esc-step sz-esc-3">
+                <rect x="314" y="8" width="100" height="36" rx="8" fill="#131618" stroke="rgba(251,113,133,0.4)" stroke-width="1" />
+                <text x="364" y="23" text-anchor="middle" fill="#fafafa" font-size="9" font-weight="600">3. All + SOS</text>
+                <text x="364" y="35" text-anchor="middle" fill="#fda4af" font-family="var(--font-mono)" font-size="7">AMBULANCE</text>
+              </g>
+            </svg>
+            <p id="sz-risk-note" class="text-xs text-white/55">
+              At home with family: alerts the nearest caregiver first, then escalates if unanswered.
+            </p>
+          </div>
+
+          <!-- Stage Detail 3: AFTER -->
+          <div data-sz-care-sub="after" hidden class="space-y-3 border-t border-white/[0.08] pt-3.5">
+            <div class="flex items-center justify-between gap-2">
+              <h4 class="text-[13px] font-medium text-foreground">Post-seizure calm screen</h4>
+              <span class="font-mono text-[10px] text-sky-300">30-min wandering guard</span>
+            </div>
+            <div class="flex flex-wrap items-center justify-between gap-2 rounded-[10px] border border-white/[0.08] bg-[#101214] px-3.5 py-3">
+              <div>
+                <div class="text-sm font-semibold text-foreground">ደህና ነህ — ቤተሰብህ እየመጣ ነው</div>
+                <div class="mt-0.5 text-xs text-white/55">&ldquo;You are safe, family is on the way&rdquo;</div>
+              </div>
+              <div class="flex items-center gap-1.5 text-[11px] font-medium">
+                <span class="rounded-[7px] border border-emerald-400/35 bg-emerald-500/12 px-2.5 py-1 text-emerald-200">I&apos;m OK</span>
+                <span class="rounded-[7px] border border-white/12 bg-white/[0.04] px-2.5 py-1 text-white/85">Call Family</span>
+              </div>
+            </div>
+            <div class="flex flex-wrap items-center justify-between gap-2 text-[11px] text-white/45">
+              <span>Ethiopian calendar UI · Gregorian PDF &amp; CSV</span>
+              <span>1-tap Telegram clinic report</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- ================================================================
+             MODE 3: AMHARIC BYSTANDER CONSOLE (UNSLOP FLAT STUDIO LAYOUT)
+             ================================================================ -->
+        <div data-sz-pane="bystander" hidden class="seizure-pane-in space-y-3.5">
+          <!-- Audio Waveform & "I'm helping" Switch -->
+          <div id="sz-voice-card" data-helping="false" class="space-y-2.5">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div class="flex items-center gap-2">
+                <span id="sz-voice-dot" class="sz-anim sz-dot-pulse size-2 rounded-full bg-amber-400" aria-hidden="true" />
+                <span id="sz-voice-label" class="text-[12.5px] font-medium text-foreground">
+                  Siren active · Offline Amharic voice
+                </span>
+              </div>
+              <button
+                type="button"
+                id="sz-helping-btn"
+                data-active="false"
+              aria-pressed="false"
+                class="cursor-pointer rounded-full border border-emerald-400/35 bg-emerald-500/12 px-3 py-1 text-[11px] font-medium text-emerald-200 transition-colors hover:bg-emerald-500/20 data-[active=true]:border-emerald-300 data-[active=true]:bg-emerald-400 data-[active=true]:text-[#071510]"
+              >
+                እርዳታ እየሰጠሁ ነው · I&apos;m helping
+              </button>
+            </div>
+
+            <!-- Animated SVG Frequency Waveform (siren spikes -> calm emerald voice) -->
+            <div class="overflow-hidden rounded-[10px] border border-white/[0.08] bg-[#07080a] px-2.5 py-2">
+              <svg id="sz-wave-svg" data-helping="false" viewBox="0 0 420 44" class="block h-[40px] w-full" aria-hidden="true">
+                <line x1="8" y1="22" x2="412" y2="22" stroke="rgba(255,255,255,0.08)" stroke-width="0.8" />
+                {waveHeights.map((h, i) => (
+                  <rect
+                    x={16 + i * 18}
+                    y={22 - h / 2}
+                    width="8"
+                    height={h}
+                    rx="4"
+                    class="sz-anim sz-wave-bar"
+                    style={`--bar-i: ${i};`}
+                  />
+                ))}
+              </svg>
+            </div>
+
+            <div class="flex items-center justify-between gap-2 text-[11px]">
+              <span id="sz-helping-note" class="min-w-0 truncate text-white/55">
+                Select what the bystander sees for matching offline Amharic first aid.
+              </span>
+              <span id="sz-privacy-pill" class="shrink-0 font-mono text-[9.5px] text-white/45">
+                Lock-screen safe
+              </span>
+            </div>
+          </div>
+
+          <!-- 3 Triage Options -->
+          <div class="grid grid-cols-3 gap-2" role="group" aria-label="Simulate bystander triage observation">
+            <button
+              type="button"
+              data-sz-triage="shaking"
+              data-active="true"
+              class="sz-triage-btn flex cursor-pointer items-center gap-2 rounded-[10px] border border-amber-400/45 bg-amber-400/10 px-2.5 py-2 text-left transition-colors"
+            >
+              <svg class="size-4.5 shrink-0 text-amber-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M3 16c4 0 5-4 9-4s5 4 9 4" />
+                <circle cx="12" cy="7" r="3" />
+              </svg>
+              <div class="min-w-0">
+                <span class="block truncate text-[11.5px] font-medium text-foreground">Shaking</span>
+                <span class="block text-[10px] text-amber-200/75">Standard</span>
+              </div>
+            </button>
+
+            <button
+              type="button"
+              data-sz-triage="breathing"
+              data-active="false"
+              aria-pressed="false"
+              class="sz-triage-btn flex cursor-pointer items-center gap-2 rounded-[10px] border border-white/[0.08] bg-[#101214] px-2.5 py-2 text-left transition-colors hover:border-white/20"
+            >
+              <svg class="size-4.5 shrink-0 text-rose-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M12 4v7" />
+                <path d="M9 11c-3 0-5 2.2-5 5.5 0 2 1.5 3.5 3.5 3.5S11 18.5 11 16" />
+                <path d="M15 11c3 0 5 2.2 5 5.5 0 2-1.5 3.5-3.5 3.5S13 18.5 13 16" />
+              </svg>
+              <div class="min-w-0">
+                <span class="block truncate text-[11.5px] font-medium text-foreground">Foam / Airway</span>
+                <span class="block text-[10px] text-rose-300/80">High risk</span>
+              </div>
+            </button>
+
+            <button
+              type="button"
+              data-sz-triage="hazard"
+              data-active="false"
+              aria-pressed="false"
+              class="sz-triage-btn flex cursor-pointer items-center gap-2 rounded-[10px] border border-white/[0.08] bg-[#101214] px-2.5 py-2 text-left transition-colors hover:border-white/20"
+            >
+              <svg class="size-4.5 shrink-0 text-rose-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M12 3 2.5 19.5h19L12 3Z" />
+                <path d="M12 10v4M12 17h.01" />
+              </svg>
+              <div class="min-w-0">
+                <span class="block truncate text-[11.5px] font-medium text-foreground">Water / Road</span>
+                <span class="block text-[10px] text-rose-300/80">Instant SOS</span>
+              </div>
+            </button>
+          </div>
+
+          <!-- First-Aid Pictograms (Flat hairline divider instead of nested boxes) -->
+          <div id="sz-triage-out" class="space-y-2.5 border-t border-white/[0.08] pt-3">
+            <div class="flex items-center justify-between gap-2">
+              <span id="sz-triage-am" class="min-w-0 truncate text-[13px] font-semibold text-foreground">
+                ጭንቅላቱን ይጠብቁ — ምንም ነገር ወደ አፉ አያስገቡ
+              </span>
+              <span id="sz-triage-escalate" class="shrink-0 rounded-md bg-amber-500/15 px-2 py-0.5 font-mono text-[9.5px] font-medium text-amber-300">
+                Nearest Family
+              </span>
+            </div>
+
+            <!-- Visual SVG Action Set 1: SHAKING -->
+            <div data-sz-aid="shaking" class="grid grid-cols-3 gap-2">
+              <div class="flex flex-col items-center gap-1.5 rounded-[10px] border border-white/[0.08] bg-[#101214] px-2 py-2.5 text-center">
+                <svg viewBox="0 0 64 40" class="h-9 w-14" aria-hidden="true">
+                  <rect x="10" y="26" width="44" height="8" rx="4" fill="rgba(245,185,66,0.22)" stroke="#f5b942" stroke-width="1.2" />
+                  <circle cx="32" cy="17" r="7" fill="none" stroke="#fafafa" stroke-width="1.4" class="sz-anim sz-gentle-bob" />
+                </svg>
+                <span class="text-[11px] font-medium text-foreground">Cushion head</span>
+              </div>
+              <div class="flex flex-col items-center gap-1.5 rounded-[10px] border border-white/[0.08] bg-[#101214] px-2 py-2.5 text-center">
+                <svg viewBox="0 0 64 40" class="h-9 w-14" aria-hidden="true">
+                  <path d="M 18 28 Q 32 10 46 24" fill="none" stroke="#34d399" stroke-width="1.5" stroke-dasharray="4 3" class="sz-anim sz-flow-right" />
+                  <polygon points="44,20 49,25 43,27" fill="#34d399" />
+                  <circle cx="24" cy="24" r="5.5" fill="none" stroke="#fafafa" stroke-width="1.3" />
+                </svg>
+                <span class="text-[11px] font-medium text-foreground">Turn to side</span>
+              </div>
+              <div class="flex flex-col items-center gap-1.5 rounded-[10px] border border-white/[0.08] bg-[#101214] px-2 py-2.5 text-center">
+                <svg viewBox="0 0 64 40" class="h-9 w-14" aria-hidden="true">
+                  <circle cx="32" cy="20" r="12" fill="rgba(251,113,133,0.12)" stroke="#fb7185" stroke-width="1.3" />
+                  <path d="M 25 22 H 39" stroke="rgba(255,255,255,0.65)" stroke-width="1.4" stroke-linecap="round" />
+                  <path d="M 23 11 L 41 29" stroke="#fb7185" stroke-width="1.8" stroke-linecap="round" />
+                </svg>
+                <span class="text-[11px] font-medium text-rose-200">Nothing in mouth</span>
+              </div>
+            </div>
+
+            <!-- Visual SVG Action Set 2: FOAM / AIRWAY -->
+            <div data-sz-aid="breathing" hidden class="grid grid-cols-3 gap-2">
+              <div class="flex flex-col items-center gap-1.5 rounded-[10px] border border-white/[0.08] bg-[#101214] px-2 py-2.5 text-center">
+                <svg viewBox="0 0 64 40" class="h-9 w-14" aria-hidden="true">
+                  <path d="M 18 28 Q 32 10 46 24" fill="none" stroke="#38bdf8" stroke-width="1.5" stroke-dasharray="4 3" class="sz-anim sz-flow-right" />
+                  <polygon points="44,20 49,25 43,27" fill="#38bdf8" />
+                  <circle cx="24" cy="24" r="5.5" fill="none" stroke="#fafafa" stroke-width="1.3" />
+                </svg>
+                <span class="text-[11px] font-medium text-foreground">Recovery tilt</span>
+              </div>
+              <div class="flex flex-col items-center gap-1.5 rounded-[10px] border border-white/[0.08] bg-[#101214] px-2 py-2.5 text-center">
+                <svg viewBox="0 0 64 40" class="h-9 w-14" aria-hidden="true">
+                  <path d="M 14 22 Q 23 11 32 22 T 50 22" fill="none" stroke="#38bdf8" stroke-width="1.6" stroke-linecap="round" class="sz-anim sz-breathe-wave" />
+                </svg>
+                <span class="text-[11px] font-medium text-foreground">Check airway</span>
+              </div>
+              <div class="flex flex-col items-center gap-1.5 rounded-[10px] border border-rose-400/30 bg-rose-500/[0.08] px-2 py-2.5 text-center">
+                <svg viewBox="0 0 64 40" class="h-9 w-14" aria-hidden="true">
+                  <circle cx="32" cy="20" r="12" fill="none" stroke="#fb7185" stroke-width="1.2" class="sz-anim sz-ring-ping" />
+                  <path d="M 32 14 V 26 M 26 20 H 38" stroke="#fda4af" stroke-width="2" stroke-linecap="round" />
+                </svg>
+                <span class="text-[11px] font-medium text-rose-200">1-tap ambulance</span>
+              </div>
+            </div>
+
+            <!-- Visual SVG Action Set 3: WATER / TRAFFIC -->
+            <div data-sz-aid="hazard" hidden class="grid grid-cols-3 gap-2">
+              <div class="flex flex-col items-center gap-1.5 rounded-[10px] border border-white/[0.08] bg-[#101214] px-2 py-2.5 text-center">
+                <svg viewBox="0 0 64 40" class="h-9 w-14" aria-hidden="true">
+                  <path d="M 10 30 Q 18 25 26 30 T 42 30 T 54 30" fill="none" stroke="#38bdf8" stroke-width="1.4" />
+                  <path d="M 32 22 V 9" stroke="#f5b942" stroke-width="1.6" stroke-linecap="round" />
+                  <polygon points="28,12 32,6 36,12" fill="#f5b942" />
+                </svg>
+                <span class="text-[11px] font-medium text-foreground">Move from hazard</span>
+              </div>
+              <div class="flex flex-col items-center gap-1.5 rounded-[10px] border border-white/[0.08] bg-[#101214] px-2 py-2.5 text-center">
+                <svg viewBox="0 0 64 40" class="h-9 w-14" aria-hidden="true">
+                  <circle cx="32" cy="20" r="4" fill="#fb7185" />
+                  <circle cx="32" cy="20" r="10" fill="none" stroke="#fb7185" stroke-width="1.2" class="sz-anim sz-arc-1" />
+                  <circle cx="32" cy="20" r="16" fill="none" stroke="#f5b942" stroke-width="1" class="sz-anim sz-arc-2" />
+                </svg>
+                <span class="text-[11px] font-medium text-foreground">Alert all family</span>
+              </div>
+              <div class="flex flex-col items-center gap-1.5 rounded-[10px] border border-rose-400/35 bg-rose-500/[0.1] px-2 py-2.5 text-center">
+                <svg viewBox="0 0 64 40" class="h-9 w-14" aria-hidden="true">
+                  <circle cx="32" cy="20" r="12" fill="none" stroke="#fb7185" stroke-width="1.2" class="sz-anim sz-ring-ping" />
+                  <path d="M 32 14 V 26 M 26 20 H 38" stroke="#fda4af" stroke-width="2" stroke-linecap="round" />
+                </svg>
+                <span class="text-[11px] font-medium text-rose-200">Instant SOS</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Quiet Footer Capabilities Strip -->
+          <div class="grid grid-cols-2 gap-3 border-t border-white/[0.08] pt-3 text-[11px] text-white/55">
+            <div class="flex items-center gap-2 min-w-0">
+              <svg class="size-4 shrink-0 text-white/75" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true">
+                <rect x="3" y="3" width="7" height="7" rx="1" /><rect x="14" y="3" width="7" height="7" rx="1" /><rect x="3" y="14" width="7" height="7" rx="1" /><path d="M14 14h3v3h-3zM19 19h2v2h-2z" />
+              </svg>
+              <span class="truncate"><strong class="font-medium text-foreground">Offline QR</strong> · works if phone dies</span>
+            </div>
+            <div class="flex items-center gap-2 min-w-0">
+              <svg class="size-4 shrink-0 text-emerald-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true">
+                <path d="M12 3 4 6.5v5.5c0 4.8 3.3 9 8 10.5 4.7-1.5 8-5.7 8-10.5V6.5L12 3Z" />
+                <path d="M12 9v6M9 12h6" stroke-linecap="round" />
+              </svg>
+              <span class="truncate"><strong class="font-medium text-foreground">Action Plan</strong> · trained family only</span>
+            </div>
+          </div>
+        </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<style>
+  /* GPU-light pure-CSS SVG animations; paused whenever modal is closed or pane is hidden */
+  #seizure-modal-backdrop[data-open="false"] .sz-anim,
+  [data-sz-pane][hidden] .sz-anim,
+  [data-sz-care-sub][hidden] .sz-anim,
+  [data-sz-aid][hidden] .sz-anim {
+    animation-play-state: paused !important;
+  }
+
+  /* Quiet active underline for tabs */
+  .sz-tab[aria-selected="true"]::after {
+    content: "";
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: -1px;
+    height: 1.5px;
+    background: #fafafa;
+    border-radius: 1px;
+  }
+
+  /* Studio Hardware Parts Gallery tiles */
+  .sz-hw-tile {
+    transition: border-color 180ms ease, background-color 180ms ease, transform 220ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  .sz-hw-tile:hover,
+  .sz-hw-tile:focus-visible {
+    border-color: rgba(255, 255, 255, 0.24);
+    background-color: #15171b;
+    transform: translateY(-1px);
+  }
+  .sz-hw-tile[data-active="true"] {
+    border-color: rgba(255, 255, 255, 0.56);
+    background-color: #16191e;
+    box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.16), 0 10px 24px rgba(0, 0, 0, 0.45);
+  }
+
+  /* Smoothly widen modal into the left 3D sage section while inspecting (never touches transform!) */
+  .sz-dialog-shell {
+    transition: max-width 280ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  @media (min-width: 880px) {
+    #seizure-modal-dialog[data-inspect="true"] {
+      max-width: min(95vw, 1190px);
+    }
+  }
+
+  /* Inline Inspection Rail inside #sz-left-section (sits cleanly beside the 3D stage, 0% overlap) */
+  .sz-inspect-rail {
+    display: grid;
+    grid-template-rows: 0fr;
+    width: 100%;
+    opacity: 0;
+    visibility: hidden;
+    pointer-events: none;
+    transition:
+      grid-template-rows 260ms cubic-bezier(0.22, 1, 0.36, 1),
+      opacity 200ms cubic-bezier(0.22, 1, 0.36, 1),
+      visibility 0s linear 260ms;
+  }
+  .sz-inspect-rail-inner {
+    min-height: 0;
+    overflow: hidden;
+    width: 100%;
+  }
+  .sz-inspect-rail-pad {
+    padding: 12px 12px 4px;
+  }
+  #seizure-modal-dialog[data-inspect="true"] .sz-inspect-rail {
+    grid-template-rows: 1fr;
+    opacity: 1;
+    visibility: visible;
+    pointer-events: auto;
+    transition:
+      grid-template-rows 260ms cubic-bezier(0.22, 1, 0.36, 1),
+      opacity 220ms cubic-bezier(0.22, 1, 0.36, 1) 40ms,
+      visibility 0s linear 0s;
+  }
+
+  /* Left-stage SVG Leader Line + Description Callout */
+  .sz-callout-svg {
+    opacity: 0;
+    transition: opacity 180ms ease;
+  }
+  .sz-callout-svg[data-open="true"] {
+    opacity: 1;
+  }
+  .sz-callout-svg[data-mode="pin"] #sz-leader-halo,
+  .sz-callout-svg[data-mode="pin"] #sz-leader-line,
+  .sz-callout-svg[data-mode="pin"] #sz-leader-card-dot {
+    opacity: 0;
+  }
+  .sz-callout-svg[data-mode="line"] #sz-leader-halo,
+  .sz-callout-svg[data-mode="line"] #sz-leader-line,
+  .sz-callout-svg[data-mode="line"] #sz-leader-card-dot {
+    opacity: 1;
+  }
+  #sz-leader-halo,
+  #sz-leader-line {
+    stroke-dasharray: 102;
+    stroke-dashoffset: 0;
+  }
+  @keyframes szCalloutRing {
+    0% {
+      opacity: 0.9;
+      transform: scale(0.75);
+    }
+    100% {
+      opacity: 0;
+      transform: scale(1.7);
+    }
+  }
+  .sz-callout-pulse {
+    transform-origin: 0 0;
+    animation: szCalloutRing 1.9s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+  }
+  #seizure-modal-backdrop[data-open="false"] .sz-callout-pulse,
+  .sz-callout-svg[data-open="false"] .sz-callout-pulse {
+    animation-play-state: paused !important;
+  }
+
+  .sz-3d-callout {
+    opacity: 0;
+    pointer-events: none;
+    transform: translate3d(0, -6px, 0) scale(0.98);
+    transition:
+      opacity 200ms cubic-bezier(0.22, 1, 0.36, 1),
+      transform 240ms cubic-bezier(0.16, 1, 0.3, 1);
+  }
+  .sz-3d-callout[data-open="true"] {
+    opacity: 1;
+    pointer-events: auto;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  @media (max-width: 879px) {
+    .sz-3d-callout {
+      max-height: min(36dvh, 210px);
+    }
+  }
+  @media (min-width: 880px) {
+    .sz-inspect-rail {
+      display: flex;
+      justify-content: flex-end;
+      grid-template-rows: none;
+      width: 0;
+      height: 100%;
+      flex-shrink: 0;
+      overflow: hidden;
+      transition:
+        width 280ms cubic-bezier(0.22, 1, 0.36, 1),
+        opacity 200ms cubic-bezier(0.22, 1, 0.36, 1),
+        visibility 0s linear 280ms;
+    }
+    .sz-inspect-rail-inner {
+      width: 244px;
+      height: 100%;
+      flex-shrink: 0;
+    }
+    .sz-inspect-rail-pad {
+      height: 100%;
+      padding: 14px 4px 14px 14px;
+      display: flex;
+      flex-direction: column;
+      justify-content: flex-start;
+    }
+    #seizure-modal-dialog[data-inspect="true"] .sz-inspect-rail {
+      width: 244px;
+      transition:
+        width 280ms cubic-bezier(0.22, 1, 0.36, 1),
+        opacity 220ms cubic-bezier(0.22, 1, 0.36, 1) 40ms,
+        visibility 0s linear 0s;
+    }
+    .sz-3d-callout {
+      max-height: 100%;
+      margin-top: var(--sz-callout-y, 0px);
+      transform: translate3d(-8px, 0, 0) scale(0.97);
+      transition:
+        opacity 200ms cubic-bezier(0.22, 1, 0.36, 1),
+        transform 240ms cubic-bezier(0.16, 1, 0.3, 1),
+        margin-top 180ms ease-out;
+    }
+    .sz-3d-callout[data-open="true"] {
+      transform: translate3d(0, 0, 0) scale(1);
+    }
+  }
+  @media (min-width: 1024px) {
+    .sz-inspect-rail-inner {
+      width: 256px;
+    }
+    #seizure-modal-dialog[data-inspect="true"] .sz-inspect-rail {
+      width: 256px;
+    }
+  }
+
+  .sz-care-node {
+    cursor: pointer;
+    outline: none;
+  }
+  .sz-stage-box {
+    transition: stroke 180ms ease, fill 180ms ease, stroke-width 180ms ease;
+  }
+  .sz-care-node:hover .sz-stage-box,
+  .sz-care-node:focus-visible .sz-stage-box {
+    stroke: rgba(255, 255, 255, 0.45);
+    fill: #131619;
+  }
+
+  .sz-care-node[data-sz-stage="before"][data-active="true"] .sz-stage-box {
+    stroke: #34d399;
+    stroke-width: 1.5;
+    fill: #0e1412;
+  }
+  .sz-care-node[data-sz-stage="during"][data-active="true"] .sz-stage-box {
+    stroke: #f5b942;
+    stroke-width: 1.5;
+    fill: #16130d;
+  }
+  .sz-care-node[data-sz-stage="after"][data-active="true"] .sz-stage-box {
+    stroke: #38bdf8;
+    stroke-width: 1.5;
+    fill: #0d1419;
+  }
+  #sz-care-svg[data-armed="true"] .sz-care-node[data-sz-stage="before"] .sz-stage-box {
+    stroke: #f5b942;
+    fill: #18130c;
+  }
+  #sz-care-svg[data-armed="true"] .sz-care-radar,
+  #sz-care-svg[data-armed="true"] .sz-care-core {
+    stroke: #f5b942;
+  }
+
+  /* Stroke flow keyframes (Care Loop & Bystander) */
+  @keyframes szFlowPos {
+    from { stroke-dashoffset: 24; }
+    to { stroke-dashoffset: 0; }
+  }
+  @keyframes szLoopFlow {
+    from { stroke-dashoffset: 36; }
+    to { stroke-dashoffset: 0; }
+  }
+  .sz-flow-right { animation: szFlowPos 1.15s linear infinite; }
+  .sz-loop-flow { animation: szLoopFlow 2.4s linear infinite; }
+
+  /* Realistic Hardware Tile Animations (all scale/rotate elements declare transform-box: fill-box) */
+  @keyframes szPulseSoft {
+    0%, 100% { opacity: 0.42; transform: scale(0.9); }
+    50% { opacity: 1; transform: scale(1.1); }
+  }
+  @keyframes szTxActivity {
+    0%, 18%, 38%, 100% { opacity: 0.35; transform: scale(0.9); }
+    9%, 28% { opacity: 1; transform: scale(1.18); }
+  }
+  @keyframes szImuSpin {
+    from { transform: rotate(0deg); }
+    to { transform: rotate(360deg); }
+  }
+  @keyframes szImuReticle {
+    0%, 100% { opacity: 0.55; transform: scale(0.96); }
+    50% { opacity: 1; transform: scale(1.03); }
+  }
+  @keyframes szBuzzerRipple {
+    0% { opacity: 0.72; transform: scale(0.65); }
+    100% { opacity: 0; transform: scale(1.65); }
+  }
+  @keyframes szShellLedWave {
+    0%, 100% { opacity: 0.74; transform: scale(0.94); }
+    50% { opacity: 1; transform: scale(1.08); }
+  }
+
+  .sz-dot-pulse { animation: szPulseSoft 1.8s ease-in-out infinite; }
+  .sz-led-pwr { transform-box: fill-box; transform-origin: center; animation: szPulseSoft 2.2s ease-in-out infinite; }
+  .sz-led-tx { transform-box: fill-box; transform-origin: center; animation: szTxActivity 1.9s ease-in-out infinite; }
+  .sz-imu-spin { transform-box: fill-box; transform-origin: center; animation: szImuSpin 14s linear infinite; }
+  .sz-imu-reticle { transform-box: fill-box; transform-origin: center; animation: szImuReticle 2.6s ease-in-out infinite; }
+  .sz-led-chg-r { transform-box: fill-box; transform-origin: center; animation: szPulseSoft 2.1s ease-in-out infinite; }
+  .sz-led-chg-g { transform-box: fill-box; transform-origin: center; animation: szPulseSoft 2.1s ease-in-out 1.05s infinite; }
+  .sz-led-trig { transform-box: fill-box; transform-origin: center; animation: szTxActivity 1.7s ease-in-out infinite; }
+  .sz-buzzer-ripple-1 { transform-box: fill-box; transform-origin: center; animation: szBuzzerRipple 1.9s cubic-bezier(0.22, 1, 0.36, 1) infinite; }
+  .sz-buzzer-ripple-2 { transform-box: fill-box; transform-origin: center; animation: szBuzzerRipple 1.9s cubic-bezier(0.22, 1, 0.36, 1) 0.55s infinite; }
+  .sz-shell-led-1 { transform-box: fill-box; transform-origin: center; animation: szShellLedWave 2s ease-in-out infinite; }
+  .sz-shell-led-2 { transform-box: fill-box; transform-origin: center; animation: szShellLedWave 2s ease-in-out 0.38s infinite; }
+  .sz-shell-led-3 { transform-box: fill-box; transform-origin: center; animation: szShellLedWave 2s ease-in-out 0.76s infinite; }
+
+  /* Radiating rings & acoustic waves */
+  @keyframes szPingRing {
+    0% { opacity: 0.85; transform: scale(0.75); }
+    100% { opacity: 0; transform: scale(1.45); }
+  }
+  @keyframes szArcFade {
+    0%, 100% { opacity: 0.2; }
+    45% { opacity: 1; }
+  }
+  .sz-ring-ping,
+  .sz-radar-ring {
+    transform-box: fill-box;
+    transform-origin: center;
+    animation: szPingRing 2.1s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+  }
+  .sz-arc-1 { animation: szArcFade 1.5s ease-in-out infinite; }
+  .sz-arc-2 { animation: szArcFade 1.5s ease-in-out 0.25s infinite; }
+  .sz-arc-3 { animation: szArcFade 1.5s ease-in-out 0.5s infinite; }
+
+  /* Gentle breathing / cushion bob */
+  @keyframes szBreathe {
+    0%, 100% { transform: scaleY(0.72); opacity: 0.72; }
+    50% { transform: scaleY(1.16); opacity: 1; }
+  }
+  @keyframes szGentleBob {
+    0%, 100% { transform: translateY(0); }
+    50% { transform: translateY(-2.5px); }
+  }
+  .sz-breathe-wave {
+    transform-box: fill-box;
+    transform-origin: center;
+    animation: szBreathe 3s ease-in-out infinite;
+  }
+  .sz-gentle-bob {
+    animation: szGentleBob 2.2s ease-in-out infinite;
+  }
+
+  /* Bystander Waveform: Siren (amber/rose energetic) -> Calm (emerald gentle) */
+  @keyframes szSirenBar {
+    0%, 100% { transform: scaleY(0.32); }
+    50% { transform: scaleY(1.04); }
+  }
+  @keyframes szCalmBar {
+    0%, 100% { transform: scaleY(0.26); }
+    50% { transform: scaleY(0.58); }
+  }
+  .sz-wave-bar {
+    fill: #f5b942;
+    transform-box: fill-box;
+    transform-origin: center;
+    transition: fill 280ms ease;
+    animation: szSirenBar 0.85s ease-in-out calc(var(--bar-i, 0) * 45ms) infinite;
+  }
+  .sz-wave-bar:nth-child(3n) {
+    fill: #fb7185;
+  }
+  #sz-wave-svg[data-helping="true"] .sz-wave-bar {
+    fill: #34d399;
+    animation: szCalmBar 2.2s ease-in-out calc(var(--bar-i, 0) * 75ms) infinite;
+  }
+
+  /* Escalation ladder risk state */
+  #sz-esc-svg[data-risk="home"] .sz-esc-2,
+  #sz-esc-svg[data-risk="home"] .sz-esc-3 {
+    opacity: 0.58;
+  }
+  #sz-esc-svg[data-risk="danger"] .sz-esc-step rect {
+    stroke: #fb7185;
+    stroke-width: 1.3;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .sz-anim,
+    .sz-callout-pulse {
+      animation: none !important;
+      transition-duration: 0.01ms !important;
+    }
+    .sz-dialog-shell,
+    .sz-inspect-rail,
+    .sz-3d-callout,
+    .sz-callout-svg,
+    .sz-callout-svg #sz-leader-halo,
+    .sz-callout-svg #sz-leader-line {
+      transition-duration: 0.01ms !important;
+    }
+  }
+</style>

@@ -55,8 +55,10 @@ const { owner } = profile;
 
       <div class="blur-fade flex flex-wrap items-center gap-2 pt-1.5" style="--delay: 120ms;">
         <a
+          id="hero-resume-trigger"
           href={owner.contact.cvPath}
           download={owner.contact.cvDownloadName}
+          data-cv-preview-trigger
           data-magnet
           class="btn-specular group inline-flex h-9 items-center gap-1.5 rounded-[10px] border border-border bg-card px-3.5 text-sm font-medium text-foreground transition-colors hover:bg-accent"
         >
@@ -73,8 +75,10 @@ const { owner } = profile;
 
         <!-- Quiet amber-accented chat trigger (keeps Ctrl/Cmd+K silently without badge clutter) -->
         <button
+          id="hero-ask-trigger"
           type="button"
           data-open-palette
+          data-spotlight-trigger
           data-magnet
           aria-keyshortcuts="Control+K Meta+K"
           class="btn-specular group inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-[10px] border border-border bg-card px-3.5 text-sm font-medium text-foreground transition-colors hover:border-amber-400/50 hover:bg-accent"

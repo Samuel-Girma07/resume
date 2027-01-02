@@ -480,8 +480,15 @@ export function initScrollZigZag(): void {
 
   /* ------------------------------ canvas sizing ---------------------------- */
   const syncCanvasViewport = () => {
-    const nextW = window.innerWidth;
-    const nextH = window.innerHeight;
+    const rect = canvas.getBoundingClientRect();
+    const nextW = Math.max(
+      1,
+      Math.round(rect.width || document.documentElement.clientWidth || window.innerWidth)
+    );
+    const nextH = Math.max(
+      1,
+      Math.round(rect.height || document.documentElement.clientHeight || window.innerHeight)
+    );
     const maxDpr = perf.isLowPower || isLowMode() ? 1.25 : 1.75;
     const nextDpr = Math.min(window.devicePixelRatio || 1, maxDpr);
     const dprChanged = Math.abs(nextDpr - canvasDpr) > 0.01;
@@ -1025,7 +1032,13 @@ export function initScrollZigZag(): void {
 
     if (heroPortrait) {
       const pr = getLayoutRect(heroPortrait, shell, shellRect);
-      startX = pr.left + pr.width * 0.5;
+      if (startAnchor) {
+        const ar = startAnchor.getBoundingClientRect();
+        startX = ar.left + ar.width * 0.5 - shellRect.left;
+      } else {
+        const hr = heroPortrait.getBoundingClientRect();
+        startX = hr.left + hr.width * 0.5 - shellRect.left;
+      }
       startY = pr.bottom;
     } else {
       startX = cx;
